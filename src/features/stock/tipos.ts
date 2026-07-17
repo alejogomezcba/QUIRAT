@@ -1,0 +1,74 @@
+// ponytail: APAGADO en todo src/features/stock. Ver ROADMAP fase 1.
+// Acá la función objetivo es mostrar modelado de dominio, no el menor código.
+// Un campo `stock` "alcanzaría" en producción y borraría justo la tesis de la pieza.
+
+// ── Dinero ────────────────────────────────────────────────────────────────
+// Centavos, entero. Nunca floats para plata: 0.1 + 0.2 !== 0.3.
+export type Centavos = number & { readonly __centavos: unique symbol };
+
+export function centavos(n: number): Centavos {
+  if (!Number.isInteger(n)) throw new Error(`Centavos debe ser entero, vino ${n}`);
+  return n as Centavos;
+}
+
+// ── Cantidad ──────────────────────────────────────────────────────────────
+// Gramos o unidades, NUNCA un number pelado. Un gramo y una unidad no se suman,
+// y el compilador lo tiene que impedir (ver sumar/restar en cantidad.ts).
+export type Gramos = { readonly unidad: 'g'; readonly valor: number };
+export type Unidades = { readonly unidad: 'un'; readonly valor: number };
+export type Cantidad = Gramos | Unidades;
+
+export const g = (valor: number): Gramos => ({ unidad: 'g', valor });
+export const un = (valor: number): Unidades => ({ unidad: 'un', valor });
+
+// ── Alérgenos ─────────────────────────────────────────────────────────────
+// Tres estados por la FUENTE de la declaración, no un booleano. Un booleano acá
+// colapsa "sin-cargar" en false = "sin gluten" = el bug que manda a alguien al hospital.
+export type Alergeno = 'gluten' | 'lacteos' | 'frutos-secos' | 'soja' | 'huevo' | 'sesamo';
+
+export type EstadoAlergeno =
+  | { estado: 'declarado'; presente: boolean; fuente: 'fabricante' | 'comercio' }
+  | { estado: 'sin-cargar' };
+
+export const SIN_CARGAR: EstadoAlergeno = { estado: 'sin-cargar' };
+
+// Lo que no está en el mapa es sin-cargar. Ausencia de dato != ausencia de alérgeno.
+export type Alergenos = Partial<Record<Alergeno, EstadoAlergeno>>;
+
+// ── Producto ──────────────────────────────────────────────────────────────
+// Unión discriminada. El split que ningún POS genérico hace: granel pesa, envasado cuenta.
+export type Producto =
+  | {
+      tipo: 'granel';
+      id: string;
+      nombre: string;
+      precioPorKg: Centavos;
+      alergenos: Alergenos;
+    }
+  | {
+      tipo: 'envasado';
+      id: string;
+      nombre: string;
+      ean: string;
+      pesoNeto: Gramos; // peso de un paquete
+      precioUnitario: Centavos;
+      alergenos: Alergenos;
+    };
+
+// ── Movimientos ───────────────────────────────────────────────────────────
+// El stock es un fold sobre esto. compra/venta/ajuste llevan cantidad en la unidad
+// del producto que tocan. fraccionamiento cruza dos productos: sale granel, entra envasado.
+export type MotivoAjuste = 'merma' | 'humedad' | 'rotura' | 'vencido' | 'recuento';
+
+export type Movimiento =
+  | { tipo: 'compra'; productoId: string; cantidad: Cantidad; costo: Centavos; fecha: string }
+  | { tipo: 'venta'; productoId: string; cantidad: Cantidad; precio: Centavos; fecha: string }
+  // cantidad SIGNADA: merma/humedad/rotura/vencido restan (negativo); recuento ajusta a lo contado.
+  | { tipo: 'ajuste'; productoId: string; cantidad: Cantidad; motivo: MotivoAjuste; fecha: string }
+  | {
+      tipo: 'fraccionamiento';
+      desde: { productoId: string; cantidad: Gramos }; // sale del granel (todo lo que se sacó del cajón)
+      hacia: { productoId: string; cantidad: Unidades }; // entra al envasado (paquetes armados)
+      resto: Gramos; // lo que se sacó y no entró en paquetes. Explícito: no se redondea en silencio.
+      fecha: string;
+    };
