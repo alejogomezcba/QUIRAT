@@ -1,9 +1,47 @@
-/* ponytail: casi sin estilos a propósito. El diseño es la fase 6 (frontend-design).
-   Solo lo mínimo para leer: bordes en las secciones y una fuente de sistema. */
-body { font-family: system-ui, sans-serif; margin: 1rem; line-height: 1.4; }
-section { border: 1px solid #999; padding: 0.75rem; margin-bottom: 1rem; }
-table { border-collapse: collapse; }
-td, th { border: 1px solid #ccc; padding: 2px 6px; text-align: left; }
-label { display: inline-block; margin-right: 0.5rem; }
-.demo { background: #ffe; border: 1px solid #cc0; padding: 0.5rem; font-size: 0.85rem; }
-.incierto { color: #a60; }
+@import "tailwindcss";
+
+/* Design tokens → Tailwind v4. Disponibles como utilidades (bg-papel, text-acento,
+   border-linea, shadow-sombra, font-mono…) y como var(--color-*) para CSS a medida.
+   Los componentes viven en el JSX con clases utility (ver ui/atoms.tsx y App.tsx). */
+@theme {
+  --color-papel: #f7f8fa;
+  --color-superficie: #ffffff;
+  --color-tinta: #1c2430;
+  --color-tinta-2: #667085;
+  --color-tinta-3: #98a2b3;
+  --color-linea: #e7eaf0;
+  --color-linea-2: #f0f2f6;
+  --color-acento: #0e7c94;      /* teal calmo — acción primaria y alérgeno presente */
+  --color-acento-suave: #e6f3f6;
+
+  --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Segoe UI Mono', Consolas, 'Liberation Mono', monospace;
+
+  --shadow-sombra: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
+}
+
+/* Estilos base de elementos (tipografía y formularios). Todo lo demás es utilities. */
+@layer base {
+  html { color-scheme: light; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--color-papel); color: var(--color-tinta); font: 15px/1.5 var(--font-sans); }
+  main { max-width: 980px; margin: 0 auto; padding: 22px 20px 72px; }
+  section { margin: 0 0 22px; }
+  h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; color: var(--color-tinta); margin: 0 0 12px; }
+  a { color: var(--color-acento); }
+  p { margin: 0 0 4px; }
+  small { color: var(--color-tinta-2); font-size: 12px; }
+  video { border: 1px solid var(--color-linea); border-radius: 8px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead th { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-tinta-2); text-align: left; padding: 12px 16px; background: #fbfcfd; border-bottom: 1px solid var(--color-linea); white-space: nowrap; }
+  tbody td { padding: 13px 16px; border-bottom: 1px solid var(--color-linea-2); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: #fbfcfd; }
+
+  label { display: inline-flex; flex-direction: column; gap: 5px; margin: 0; font-size: 12px; color: var(--color-tinta-2); }
+  input, select { padding: 9px 11px; min-width: 120px; background: var(--color-superficie); border: 1px solid var(--color-linea); border-radius: 8px; color: var(--color-tinta); font: 14px var(--font-sans); }
+  input::placeholder { color: var(--color-tinta-3); }
+  input:focus-visible, select:focus-visible { outline: none; border-color: var(--color-acento); box-shadow: 0 0 0 3px var(--color-acento-suave); }
+}
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

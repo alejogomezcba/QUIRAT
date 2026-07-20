@@ -35,6 +35,13 @@ export const SIN_CARGAR: EstadoAlergeno = { estado: 'sin-cargar' };
 // Lo que no está en el mapa es sin-cargar. Ausencia de dato != ausencia de alérgeno.
 export type Alergenos = Partial<Record<Alergeno, EstadoAlergeno>>;
 
+// ── Aspecto ───────────────────────────────────────────────────────────────
+// Sólo presentación: cómo se dibuja el frasco. No toca el stock. Opcional: si falta, se infiere
+// del tipo (granel → frasco de cereal; envasado → caja de galletas).
+export type Contenedor = 'frasco' | 'botella' | 'caja' | 'bolsa';
+export type Contenido = 'cereal' | 'harina' | 'liquido' | 'galletas' | 'hierbas' | 'frutos-secos';
+export type Aspecto = { contenedor: Contenedor; contenido: Contenido };
+
 // ── Producto ──────────────────────────────────────────────────────────────
 // Unión discriminada. El split que ningún POS genérico hace: granel pesa, envasado cuenta.
 export type Producto =
@@ -44,6 +51,7 @@ export type Producto =
       nombre: string;
       precioPorKg: Centavos;
       alergenos: Alergenos;
+      aspecto?: Aspecto;
     }
   | {
       tipo: 'envasado';
@@ -53,22 +61,48 @@ export type Producto =
       pesoNeto: Gramos; // peso de un paquete
       precioUnitario: Centavos;
       alergenos: Alergenos;
+      aspecto?: Aspecto;
     };
 
 // ── Movimientos ───────────────────────────────────────────────────────────
-// El stock es un fold sobre esto. compra/venta/ajuste llevan cantidad en la unidad
-// del producto que tocan. fraccionamiento cruza dos productos: sale granel, entra envasado.
-export type MotivoAjuste = 'merma' | 'humedad' | 'rotura' | 'vencido' | 'recuento';
+// El stock es un fold sobre esto, ORDENADO POR seq. Dos clases de movimiento:
+//   - deltas (compra, venta, ajuste, fraccionamiento): dicen "cambió en X". Acumulan.
+//   - mediciones (recuento): dicen "hay X". Pisan el acumulado a su seq.
+// Por el recuento el fold ya no conmuta: el orden importa.
+//
+// `seq` es un contador monótono asignado al insertar: orden TOTAL, único, sin empates. Es lo
+// que sostiene el fold. `fecha` es metadato para humanos y NO ordena — dos movimientos pueden
+// compartir fecha (carga en lote, timestamps iguales) y un reloj no da orden total. Por eso los
+// sistemas event-sourced ordenan por secuencia, no por reloj.
+
+// Motivos de un AJUSTE: pérdidas de magnitud conocida. El recuento NO está acá — no es un
+// ajuste sino una medición. Un recuento no dice "faltan 300"; dice "hay 8300".
+export type MotivoAjuste = 'merma' | 'humedad' | 'rotura' | 'vencido';
+
+type MovBase = { seq: number; fecha: string };
 
 export type Movimiento =
-  | { tipo: 'compra'; productoId: string; cantidad: Cantidad; costo: Centavos; fecha: string }
-  | { tipo: 'venta'; productoId: string; cantidad: Cantidad; precio: Centavos; fecha: string }
-  // cantidad SIGNADA: merma/humedad/rotura/vencido restan (negativo); recuento ajusta a lo contado.
-  | { tipo: 'ajuste'; productoId: string; cantidad: Cantidad; motivo: MotivoAjuste; fecha: string }
-  | {
+  | (MovBase & { tipo: 'compra'; productoId: string; cantidad: Cantidad; costo: Centavos })
+  | (MovBase & { tipo: 'venta'; productoId: string; cantidad: Cantidad; precio: Centavos })
+  // ajuste = DELTA signado de una pérdida conocida (merma −300). Acumula, no pisa.
+  | (MovBase & { tipo: 'ajuste'; productoId: string; cantidad: Cantidad; motivo: MotivoAjuste })
+  // recuento = MEDICIÓN absoluta ("la balanza dice 8300"). Dato primario, no derivado: se guarda
+  // lo contado, nunca la diferencia. Pisa el acumulado a su seq. Guardar el delta sería derivar
+  // en la escritura y tirar el hecho — el mismo pecado que `producto.stock -= 2`, en chiquito.
+  | (MovBase & { tipo: 'recuento'; productoId: string; contado: Cantidad })
+  | (MovBase & {
       tipo: 'fraccionamiento';
       desde: { productoId: string; cantidad: Gramos }; // sale del granel (todo lo que se sacó del cajón)
       hacia: { productoId: string; cantidad: Unidades }; // entra al envasado (paquetes armados)
       resto: Gramos; // lo que se sacó y no entró en paquetes. Explícito: no se redondea en silencio.
-      fecha: string;
-    };
+    });
+
+// Un movimiento recién creado, antes de que el store le asigne su seq (orden total).
+// Los constructores (UI, fraccionar) devuelven esto; el store estampa el seq en un solo lugar.
+type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
+export type NuevoMovimiento = DistributiveOmit<Movimiento, 'seq'>;
+
+// Próximo seq: uno más que el máximo existente. Monótono y robusto a arrays desordenados.
+export function proximoSeq(movs: Movimiento[]): number {
+  return movs.reduce((max, m) => (m.seq > max ? m.seq : max), 0) + 1;
+}

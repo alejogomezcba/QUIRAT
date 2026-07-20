@@ -2,6 +2,7 @@
 // Firefox y iOS no lo traen: ahí no rompemos, mostramos el fallback y queda el input manual.
 // No se simplifica el manejo de permisos: cámara denegada se dice, no se traga.
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '../../ui/atoms';
 
 // BarcodeDetector todavía no está en las libs de TS. Declaración mínima de lo que usamos.
 type Detector = { detect(source: CanvasImageSource): Promise<{ rawValue: string }[]> };
@@ -64,17 +65,17 @@ export function Scanner({ onDetect, onCerrar }: { onDetect: (ean: string) => voi
 
   if (!hay) {
     return (
-      <p className="incierto">
+      <p className="flex flex-wrap items-center gap-2 text-tinta-2">
         Tu navegador no soporta escaneo con cámara (Firefox/iOS). Usá el input manual de EAN de arriba.
-        <button onClick={onCerrar}>Cerrar</button>
+        <Button variant="sec" onClick={onCerrar}>Cerrar</Button>
       </p>
     );
   }
 
   return (
-    <div>
-      {error ? <p className="incierto">{error}</p> : <video ref={videoRef} width={320} playsInline muted />}
-      <div><button onClick={onCerrar}>Cerrar cámara</button></div>
+    <div className="flex flex-col gap-2">
+      {error ? <p className="text-tinta-2">{error}</p> : <video ref={videoRef} width={320} playsInline muted />}
+      <div><Button variant="sec" onClick={onCerrar}>Cerrar cámara</Button></div>
     </div>
   );
 }

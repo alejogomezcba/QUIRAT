@@ -2,6 +2,45 @@
 // Nada de zustand/redux-persist ni router para esto.
 import { useEffect, useState } from 'react';
 
+// Versión del esquema de datos guardados. Subir cada vez que cambia la FORMA de Producto/Movimiento.
+// v2: movimientos con `seq`, recuento como variante propia (ya no motivo de ajuste).
+export const SCHEMA = 2;
+
+export type EstadoEsquema = 'ok' | 'vacio' | 'incompatible';
+
+// Misma honestidad que con los alérgenos: si no puedo interpretar los datos, no los interpreto.
+// "No puedo leer estos movimientos" le gana a un stock inventado a partir de una forma que no entiendo.
+export function estadoEsquema(): EstadoEsquema {
+  try {
+    const v = localStorage.getItem('quirat.schema');
+    if (v !== null) return Number(v) === SCHEMA ? 'ok' : 'incompatible';
+    // Sin marca: instalación nueva O datos anteriores al versionado. Si hay datos sin marca,
+    // son de una forma que no puedo garantizar → incompatible, no los leo.
+    const hayDatos = localStorage.getItem('quirat.productos') ?? localStorage.getItem('quirat.movimientos');
+    return hayDatos ? 'incompatible' : 'vacio';
+  } catch {
+    return 'vacio'; // SSR / storage inaccesible: arrancar limpio
+  }
+}
+
+export function marcarEsquema() {
+  try {
+    localStorage.setItem('quirat.schema', String(SCHEMA));
+  } catch {
+    /* noop */
+  }
+}
+
+export function resetearDatos() {
+  try {
+    localStorage.removeItem('quirat.productos');
+    localStorage.removeItem('quirat.movimientos');
+    marcarEsquema();
+  } catch {
+    /* noop */
+  }
+}
+
 // useState que se guarda solo en localStorage. Se persisten DATOS (productos, movimientos),
 // nunca el stock: el stock se deriva al render. Guardar el stock sería tirar la tesis a la basura.
 export function usePersistedState<T>(clave: string, inicial: T) {
