@@ -330,6 +330,13 @@ function Inventario_App() {
           />
         </Modal>
       )}
+
+      {/* Mobile: las dos acciones de carga siempre al alcance del pulgar. En desktop van en el header.
+          El pb del main (72px) reserva el hueco; respetamos el safe-area del home indicator del iPhone. */}
+      <div className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-linea bg-superficie/95 px-3 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
+        <Button className="flex-1" onClick={() => setModal('producto')}>+ Producto</Button>
+        <Button variant="sec" className="flex-1" onClick={() => abrirMovimiento()}>Movimiento</Button>
+      </div>
     </main>
     </AlergenosVisibles.Provider>
   );
