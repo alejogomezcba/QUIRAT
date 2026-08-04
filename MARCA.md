@@ -2,10 +2,10 @@
 
 **v1 · Identidad verbal**
 
-> **QUIRAT es una marca ficticia.** Pieza de portfolio. Ningún comercio con este
-> nombre existe. Se declara acá arriba y se declara en la superficie de usuario
-> desde el día uno — lección aprendida de EQUO, donde eso se resolvió tarde y
-> costó un `REDESIGN`.
+> **Identidad verbal de QUIRAT** — sistema de stock para dietéticas. Este documento fija el
+> nombre, su porqué y la voz de la marca. Lo visual (paleta, tipografía, logo) no se decide acá.
+> El proyecto nació como pieza de portfolio (dietética ficticia) y hoy es producto real; ver
+> [`00-scope.md`](00-scope.md).
 
 ## Cómo leer este documento
 
@@ -150,8 +150,8 @@ trabaja parado hace ocho horas.
 
 **Precisión sobre elegancia.** "8,3 kg" le gana a "casi ocho kilos y medio".
 
-**Nunca aspiracional.** EQUO era una marca de estilo de vida y la voz acompañaba.
-Esta es una herramienta. Nadie aspira a un inventario.
+**Nunca aspiracional.** Esto es una herramienta de trabajo, no una marca de estilo de
+vida. Nadie aspira a un inventario.
 
 ## Datos, nunca efectos
 
@@ -187,13 +187,13 @@ por qué la app es humilde con lo que afirma. La licencia y la tesis dicen lo mi
 
 **Nada visual.** Ni paleta, ni tipografía, ni logo.
 
-No es un olvido: el diseño es la **fase 6** del roadmap. La identidad verbal va
-primero. Si hoy elegís colores, estás arrancando por lo que mejor te sale y la
-pieza va a terminar demostrando lo que EQUO ya demuestra.
+No es un olvido: la identidad verbal va primero, el diseño después (fase 2 del
+roadmap). Si arrancás por los colores, arrancás por lo que mejor te sale y no por lo
+que la marca tiene que decir.
 
-Cuando llegue la fase 6, este documento es el brief que le pasás a
-`frontend-design`. Lo único que anticipa: **clara, densa, casi de planilla.**
-Herramienta de mostrador, no landing. **Lo contrario de EQUO.**
+Cuando llegue el diseño, este documento es el brief para `frontend-design`. Lo único
+que anticipa: **moderna, clara, de mostrador.** Una herramienta que se usa parada,
+apurada, no una landing.
 
 ---
 

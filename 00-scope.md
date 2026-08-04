@@ -1,14 +1,15 @@
-# 00 — Scope Lock
+# QUIRAT — Scope de producto
 
-**Pieza #2 del portfolio · Back-office de dietética · Stock derivado**
+Sistema de stock para dietéticas y herboristerías. Web, adaptable a móvil.
 
-> **Este scope está cerrado.** Es el tercer replanteo del proyecto. Cambió tres veces
-> porque la pregunta portfolio-vs-producto estaba abierta; ya se cerró: **portfolio**.
-> A partir de acá, todo cambio se discute contra este documento, no lo reemplaza.
+> **Cambió de naturaleza.** Nació como pieza de portfolio (dietética ficticia). Ahora
+> es **producto real**: hay una clienta concreta —una dietética cercana— que lo va a
+> usar de prueba, y la intención es venderlo a varias. Este scope reemplaza el encuadre
+> viejo de portfolio (reclutadores, marca ficticia): manda éste.
 
 ---
 
-## La tesis
+## La tesis (no cambia — y por eso el proyecto sirve)
 
 **El stock no es un campo. Es un `fold` sobre movimientos.**
 
@@ -16,162 +17,132 @@
 stock(producto, movimientos) => Cantidad
 ```
 
-Función pura. El stock se **deriva**, nunca se guarda.
+Ya está implementado y probado. Es lo que ningún POS genérico hace, y es exactamente
+el dolor que la clienta describió sin saber nombrarlo: *"no sé lo que tengo"*.
 
-Todo tutorial de inventario hace `producto.stock -= 2`. Funciona hasta que el dueño
-pregunta *"¿por qué tengo 8,3 kg si compré 25?"* — y no hay respuesta, porque cada
-mutación destruyó la historia.
+El momento que lo demuestra, y que es literal de lo que ella dijo:
 
-En una dietética esa pregunta se hace todas las semanas: el granel siempre pierde.
-Humedad, la cuchara, lo que se cae, lo que se regala.
-
-**Todo lo demás en esta pieza es andamiaje alrededor de esa función.**
-
-## Usuario primario y tarea primaria
-
-- **Usuario primario real:** reclutador / cliente potencial. ~90 segundos.
-- **Tarea primaria (real):** decidir si Alejo **sabe modelar un dominio**. EQUO deja
-  esa pregunta abierta: todos sus formularios son mocks.
-- **Usuario ficticio (in-world):** el dueño de una dietética, atrás del mostrador.
-- **Tarea (in-world):** saber cuánto le queda de verdad, y por qué.
-
-## La pregunta que contesta
-
-> ¿Este tipo sabe hacer algo más que páginas lindas?
-
-Si el reclutador cierra la pestaña sin poder contestarla, la pieza falló por más
-linda que esté.
-
-## El momento de la demo
-
-> Compraste una bolsa de 25 kg de almendras.
-> Vendiste 47 veces, en gramos.
-> El sistema dice 8,6 kg. La balanza dice 8,3 kg.
-> **¿Dónde están los 300 gramos?**
-
-Un click → el historial completo. Cada movimiento, con fecha y motivo. Y un ajuste
-de merma que **no borra la diferencia: la registra**.
-
-Ningún POS genérico contesta eso, porque todos guardan el stock como número.
+> Compraste 25 kg de almendras. Vendiste 47 veces, en gramos. El sistema dice 8,6 kg,
+> la balanza dice 8,3. **¿Dónde están los 300 gramos?**
+> Un click → el historial completo. La merma no se borra: se registra.
 
 ---
 
-## El dominio
+## Qué YA está hecho (no rehacer)
 
-### El split que ningún POS genérico hace
+El dominio está resuelto. Auditoría contra lo que pidió la clienta:
 
-```ts
-type Producto =
-  | { tipo: 'granel';   id: string; nombre: string
-      precioPorKg: Centavos }                                    // sin EAN, peso variable
-  | { tipo: 'envasado'; id: string; nombre: string
-      ean: string; pesoNeto: Gramos; precioUnitario: Centavos }  // con EAN, unidades
-```
-
-Unión discriminada. Dos flujos de alta, dos de stock, dos de venta. Un POS genérico
-maneja unidades y se rompe con la venta por peso — por eso las dietéticas usan Excel.
-
-### Los movimientos
-
-```ts
-type Movimiento =
-  | { tipo: 'compra';          cantidad: Cantidad; costo: Centavos }
-  | { tipo: 'venta';           cantidad: Cantidad; precio: Centavos }
-  | { tipo: 'ajuste';          cantidad: Cantidad; motivo: MotivoAjuste }
-  | { tipo: 'fraccionamiento'; desde: ...; hacia: ... }
-```
-
-**`fraccionamiento` es el más difícil y el más real:** comprás 25 kg de granel,
-envasás 40 paquetes de 500 g con tu etiqueta. Sale stock de un producto granel,
-entra stock de un producto envasado, y **casi nunca cierra exacto** — 25 kg no dan
-50 paquetes, dan 48 y un resto.
-
-`motivo` en el ajuste no es opcional. Merma, humedad, rotura, vencido, recuento.
-Un ajuste sin motivo es un `producto.stock = 8.3` con más pasos.
-
-### La incertidumbre — sobrevive de la versión anterior
-
-Para un celíaco, estas tres cosas son distintas y la app las distingue:
-
-| Estado | Qué significa |
+| Ella pidió | Ya existe en el código |
 |---|---|
-| `declarado-por-fabricante` | Viene de la ficha de OFF |
-| `declarado-por-comercio` | Lo cargó el dueño a mano |
-| `sin-cargar` | Nadie dijo nada |
+| "cuánto queda" en la bolsa madre | fold sobre producto `granel` ✅ |
+| "cuánto tiene fraccionado" | `fraccionamiento` → crea stock `envasado` propio ✅ |
+| "cuánto se vende" | movimiento `venta` ✅ |
+| Merma (se pudre, humedece, vence) | `MotivoAjuste: merma\|humedad\|rotura\|vencido` ✅ |
+| "¿dónde están los 300g?" | `recuento` que registra + `resto` explícito ✅ |
+| Alta con foto | `Scanner.tsx` + búsqueda por EAN ✅ (base) |
 
-**Un booleano acá es el bug que manda a alguien al hospital.** La app nunca afirma
-ausencia: dice quién lo declaró y con qué confianza.
-
-Y nunca muestra **efectos**, solo **datos**. No existe la palabra "beneficios" en
-esta app: OFF no tiene ese campo, y para mostrarlos habría que inventarlos.
+El modelo tiene decisiones que un ejercicio no suele tener y que acá valen oro:
+tipos `Gramos`/`Unidades` que no se suman entre sí, dinero en centavos enteros,
+`seq` monótono para orden total, el `resto` del fraccionamiento que no se redondea en
+silencio. **Eso se conserva entero.**
 
 ---
 
-## Alcance
+## Qué FALTA para que sea producto (v1)
 
-### v1 — lo único que se construye
+Tres huecos, en orden. Todo monousuario, todo localStorage todavía.
 
-1. **`stock()` como fold puro** — el corazón, con tests
-2. **Alta de producto**: granel manual / envasado escaneando (OFF autocompleta
-   nombre, marca, alérgenos)
-3. **Registrar movimientos**: compra, venta, ajuste con motivo, fraccionamiento
-4. **Inventario por categoría** con stock derivado en vivo
-5. **Historial por producto** — el momento de la demo
+### 1. Movimiento `pedido` — "cuánto se encarga"
 
-Persistencia: `localStorage`. Sin backend, mismo constraint que EQUO.
+Ella quiere ver lo pedido al proveedor que aún no llegó. Es un tipo nuevo en la unión
+`Movimiento`.
 
-### Fuera de v1 — decidido, no olvidado
+- **NO afecta el stock** (está "en camino", no en el local). Se muestra aparte.
+- **SÍ dispara alerta**: "ya lo pediste, no lo vuelvas a pedir".
+- Cuando llega, se convierte en `compra` (o se concilia contra ella).
 
-- **Carrito y proceso de compra.** Es lo que muestran todos. No demuestra nada que
-  el fold no demuestre mejor.
-- **Tienda para el cliente final.** Es la otra app: otro usuario, otras pantallas.
-- **Hierbas.** Cobertura fina en OFF + territorio de afirmaciones medicinales.
-- **Lotes y vencimientos, proveedores, precios de venta, reportes.** Cada uno es
-  legítimo y cada uno es un mes.
+Decisión de diseño pendiente: ¿el pedido se "cierra" solo al registrar la compra, o
+es un paso manual? Empezar manual, es más simple y más honesto.
 
-## Anti-objetivos
+### 2. Descripción / beneficios, y alérgenos ocultos
 
-Esta pieza NO lleva: hero, galería, blog, testimonios, logos, "nosotros", ni paleta
-oscura premium. **Si se parece a EQUO, es la segunda foto del mismo truco.**
+La clienta **no usa alérgenos** (sí otras dietéticas, así que el sistema se conserva
+pero queda oculto en su config). En su lugar pidió un campo de **descripción**: para
+qué sirve una hierba, el té chino, beneficios. Texto libre, opcional, se muestra en
+el detalle del producto.
 
-Dirección estética: **clara, densa, casi de planilla.** Es una herramienta de
-mostrador, no una landing. Se ve bien porque es correcta, no porque sea linda.
+⚠️ El sistema de alérgenos de tres estados es bueno y es diferencial — no se borra,
+se esconde. Es una feature para vender a otras dietéticas más grandes.
 
-## Los momentos de la verdad
+### 3. El front — de ejercicio a producto usable
 
-1. **El fold** — ¿el stock sale bien después de 50 movimientos mezclados?
-2. **Fraccionamiento que no cierra** — 25 kg → 48 paquetes y un resto. ¿Qué hace?
-3. **Ajuste sin motivo** — ¿la app lo impide, o deja pasar el `stock = 8.3` disfrazado?
-4. **Escanear** — ¿anda con algo del escritorio del reclutador?
-5. **Alérgeno sin cargar** — ¿dice "no declara" o dice "nadie lo cargó"?
+Es el grueso del trabajo y es la diferencia entre que ella lo abra o vuelva al
+celular. Hoy es funcional pero de ejercicio (App.tsx de 718 líneas, atoms mínimos).
 
-## Constraints
+Requisitos que salieron de ella:
+- **Moderno, intuitivo, rápido.** Se usa en el mostrador, a veces apurada.
+- **Alta rápida desde el celular**: sacar foto, cargar datos con el pulgar. El resto
+  (reportes, control) es más cómodo en la compu → responsive de verdad, no "entra en
+  el ancho".
+- **Las cuatro vistas del producto** que ella nombró, juntas y claras: cuánto queda,
+  cuánto fraccionado, cuánto se vende, cuánto se encarga.
+- **Alertas de stock bajo** visibles sin buscarlas.
 
-- Sin backend, sin auth, sin pasarela.
-- **Declarar la demo en la superficie de usuario desde el día uno.** Lección de EQUO.
-- **ODbL**: atribución a Open Food Facts obligatoria. Fotos CC-BY-SA.
-- **Términos de OFF:** 1 llamada = 1 acción real del usuario. `User-Agent` propio.
-- **Ponytail apagado en `src/features/stock`.**
+⚠️ El front va DESPUÉS de los puntos 1 y 2. Un front hermoso sobre un modelo
+incompleto es un producto que se ve bien y no sirve. Mismo orden que el juego: motor
+antes que arte.
 
-## Riesgos
+---
 
-**Ponytail te borra la pieza.** Va a mirar el fold y decir que un campo `stock`
-alcanza. En producción tendría razón. Esta pieza existe **para mostrar**: función
-objetivo opuesta. Apagalo en `src/features/stock`, dejalo en el resto.
+## Qué NO se hace en v1 (decidido, no olvidado)
 
-**Scope creep.** Ya pasó dos veces: aparecieron "beneficios", "hierbas", carrito y
-tienda después del primer scope. Los 5 puntos de v1 son el techo.
+| Qué | Cuándo | Por qué no ahora |
+|---|---|---|
+| **Multiusuario** (ella + marido) | v2 | Rompe la arquitectura: necesita servidor. Confirmado que al principio la usa una sola persona |
+| **Backend / Firebase** | v2 | Sin multiusuario, localStorage alcanza. Cero costo de infra para la prueba |
+| **Facturación ARCA** | v3, si la pide | Es un producto entero (es SIGEFA). Se deriva de las ventas que ya se registran — el modelo deja la puerta abierta sin construirla |
+| **E-commerce / pedidos online / pagos** | nunca (acá) | Eso ya lo tiene con Pedix. QUIRAT es el stock que Pedix NO hace. No competir, complementar |
+| **Envíos a domicilio** | nunca (acá) | Ídem |
 
-**Repetir EQUO.** Si estás eligiendo tipografías antes de que el fold pase los
-tests, frenaste en el lugar equivocado. El diseño es la fase 6 **por diseño**.
+---
 
-## Definición de terminado
+## El plan de versiones y el cobro
 
-1. 50 movimientos mezclados → el stock derivado da exacto.
-2. El reclutador escanea algo y el producto se da de alta con datos reales.
-3. Un fraccionamiento que no cierra deja un resto explícito, no un redondeo mudo.
-4. Un ajuste exige motivo.
-5. Click en un producto → historial completo. Cada gramo tiene un porqué.
-6. Un alérgeno sin cargar se ve distinto de uno declarado ausente.
+**v1 — prueba, gratis, localStorage.** Stock + fraccionamiento + merma + pedido +
+front nuevo. Cero costo de infra para vos, cero riesgo para ella. Sirve para una cosa:
+ver si lo usa. Argumento de venta: *"usalo un mes, si no te sirve no me debés nada"*.
 
-Los seis andan o no está lista. **Ninguno de los seis es visual.**
+**v2 — si lo adopta: Firebase (Blaze) + multiusuario.** Acá aparece tu costo mensual,
+y por eso acá aparece el cobro. Ya tenés la experiencia de SIGEFA con Blaze.
+Referencia de mercado: ella paga ~20.000/mes a Pedix **más** otro sistema de registro
+— hay lugar para un precio que le ahorre uno de los dos.
+
+**v3 — facturación ARCA, opcional.** Reusa lo de SIGEFA. Se enchufa sobre las ventas.
+
+**El cobro empieza cuando empieza tu costo** (v2). No antes.
+
+---
+
+## La decisión de arquitectura que se paga barata AHORA
+
+**Multi-local desde el diseño de la v2.** El producto es para varias dietéticas, y
+ella es la primera. Cuando entre Firebase, **cada dato cuelga de un `local`**
+(`localId` en productos y movimientos).
+
+No se construye en v1 (monousuario, un local implícito), pero se deja anotado como
+invariante. Es el mismo aprendizaje que "personaje por `id`" en el juego: preverlo
+cuesta un campo, agregarlo después cuesta una migración con datos reales adentro.
+
+---
+
+## Definición de terminado (v1)
+
+1. La clienta puede dar de alta un producto sacándole una foto con el celular.
+2. Puede cargar una compra de granel, fraccionarla, y ver las cuatro cantidades.
+3. Puede registrar una merma con motivo, y el stock lo refleja sin borrar el hecho.
+4. Puede registrar un pedido a proveedor y ver una alerta de "ya pedido".
+5. Ve qué productos están por acabarse sin tener que buscarlos.
+6. Lo usa en el mostrador desde el celular sin que le resulte incómodo.
+
+El punto 6 es el único que no se puede testear con código. Se contesta mirándola
+usarlo.

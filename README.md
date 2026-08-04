@@ -1,17 +1,18 @@
 # QUIRAT
 
-**Back-office de inventario para una dietética. El stock no es un campo — es un `fold` sobre movimientos.**
+**Sistema de stock para dietéticas y herboristerías. El stock no es un campo — es un `fold` sobre movimientos.**
 
-> **Marca ficticia · pieza de portfolio.** Ningún comercio con este nombre existe. Los datos de
-> producto vienen de [Open Food Facts](https://world.openfoodfacts.org) (ODbL, colaborativos e
-> incompletos); las fotos son CC-BY-SA. Sin backend: todo vive en `localStorage`.
+> **Producto real.** Nació como pieza de portfolio (dietética ficticia) y cambió de naturaleza:
+> hay una clienta concreta —una dietética— que lo va a usar de prueba, con la intención de venderlo
+> a varias. El scope y el porqué de cada decisión están en [`00-scope.md`](00-scope.md).
 
 ---
 
-## La tesis
+## La tesis — y por qué el producto sirve
 
-Todo tutorial de inventario hace `producto.stock -= 2`. Funciona hasta que el dueño pregunta
+Todo POS genérico hace `producto.stock -= 2`. Funciona hasta que el dueño pregunta
 *"¿por qué tengo 8,3 kg si compré 25?"* — y no hay respuesta, porque cada mutación destruyó la historia.
+Es exactamente el dolor que la clienta describió sin saber nombrarlo: *"no sé lo que tengo"*.
 
 QUIRAT nunca guarda el stock. Lo **deriva**:
 
@@ -19,30 +20,39 @@ QUIRAT nunca guarda el stock. Lo **deriva**:
 stock(producto, movimientos) => Cantidad   // función pura, ordenada por seq
 ```
 
-Cada gramo tiene un porqué. Un click en cualquier producto → su historial completo: cada compra,
-venta, ajuste (con motivo obligatorio), recuento y fraccionamiento, con fecha. El día que aparezca
-un campo `stock` guardado, la pieza dejó de existir.
+El momento que lo demuestra, literal de lo que ella dijo:
 
-## Qué mirar en 90 segundos
+> Compraste 25 kg de almendras. Vendiste 47 veces, en gramos. El sistema dice 8,6 kg,
+> la balanza dice 8,3. **¿Dónde están los 300 gramos?**
+> Un click → el historial completo. La merma no se borra: se registra.
 
-| # | Momento | Dónde |
-|---|---|---|
-| 1 | 50 movimientos mezclados → stock exacto al gramo | tests del fold |
-| 2 | Fraccionar 25 kg en paquetes de 500 g → deja **resto explícito**, no un redondeo mudo | modal Fraccionar |
-| 3 | **Un ajuste exige motivo** (merma/humedad/…) — no hay `stock = 8.3` disfrazado | modal Movimiento |
-| 4 | **Recuento = medición, no delta:** "hay 8300" pisa el acumulado. El fold ya no conmuta | modal Movimiento |
-| 5 | **Historial completo** por producto — cada gramo con su porqué | botón *Historial* en la tarjeta |
-| 6 | Un alérgeno **`sin-cargar`** se ve distinto de **`declarado-ausente`** | ficha de cada tarjeta |
+## Qué ya está hecho (el dominio)
 
-### La honestidad epistémica
+Resuelto y probado — es lo que ningún POS genérico hace y lo que le da valor a la pieza:
 
-La app **nunca afirma ausencia** de un alérgeno. Un booleano en el lugar equivocado manda a alguien
-al hospital. Distingue tres estados por la **fuente** de la declaración:
+- **`stock()` como fold puro**, ordenado por `seq` (orden total; no por fecha).
+- **`Cantidad` tipada:** `Gramos` y `Unidades` no se suman entre sí — el compilador lo impide. Dinero en `Centavos` enteros.
+- **Fraccionamiento** granel → envasado, con el **`resto` explícito** (no se redondea en silencio).
+- **Ajuste con motivo obligatorio** (`merma | humedad | rotura | vencido`) — plata que se compró y se tiró, visible.
+- **Recuento** = medición absoluta que **registra, no borra** ("hay 8300" pisa el acumulado a su `seq`).
+- **Alérgenos en 3 estados por fuente** (`fabricante | comercio | sin-cargar`) — nunca un booleano, nunca "sin gluten".
+- **Escáner** por EAN con `BarcodeDetector` nativo + fallback manual, y mapper de datos sucios de Open Food Facts.
 
-- `fabricante` — lo declara la ficha de OFF · `comercio` — lo cargó el dueño · `sin-cargar` — nadie lo dijo.
+## Qué falta para v1
 
-Nunca dice "sin gluten": dice *"la ficha no lo declara"* o *"nadie lo cargó"*. La misma regla gobierna
-el inventario — si no puede interpretar los datos guardados, se niega a afirmar un stock.
+En orden — **el modelo antes que el frente** (ver [`ROADMAP.md`](ROADMAP.md)):
+
+1. **Movimiento `pedido`** — la 4ª cantidad ("cuánto se encarga"). No afecta el stock (está en camino); dispara alerta "ya pedido".
+2. **Campo `descripcion`** (para qué sirve una hierba, beneficios) + alérgenos ocultables por config.
+3. **Front usable** — mobile-first para el alta con el pulgar en el mostrador, las 4 vistas juntas (queda / fraccionado / se vende / se encarga), alertas de stock bajo, responsive de verdad.
+
+## Plan de versiones
+
+- **v1 — prueba, gratis, `localStorage`.** Cero infra, cero riesgo para la clienta: *"usalo un mes, si no te sirve no me debés nada"*.
+- **v2 — si lo adopta: Firebase + multiusuario + multi-local** (`localId` desde el diseño). El cobro empieza acá, cuando empieza el costo.
+- **v3 — facturación ARCA, opcional.** Se **deriva** de las ventas ya registradas.
+
+**Fuera de alcance:** e-commerce, pedidos online, pagos, envíos — eso ya lo cubre Pedix. QUIRAT es el stock que Pedix **no** hace: no compite, complementa.
 
 ## Correrlo
 
@@ -50,30 +60,25 @@ el inventario — si no puede interpretar los datos guardados, se niega a afirma
 npm install
 npm run dev      # http://localhost:5173
 npm test         # 20 tests — el fold, el recuento que no conmuta, el mapper de OFF
-npm run build
+npm run build    # tsc -b && vite build (tiene que pasar limpio)
 ```
-
-Al entrar carga un inventario de ejemplo (7 productos que ejercitan todos los estados). "Vaciar"
-arranca en limpio.
 
 ## Stack y arquitectura
 
-- **React 19 · Vite 8 · TypeScript · Tailwind v4 · Vitest.** Sin backend, sin dependencias de runtime más allá de React.
-- **Feature-based.** El dominio es puro y testeado en aislamiento:
-  - [`src/features/stock/`](src/features/stock/) — tipos (unión discriminada, `Cantidad` tipada, `seq` de orden total), el fold, aritmética con seguridad de unidad, propagación de incertidumbre de alérgenos.
-  - [`src/features/alta/`](src/features/alta/) — cliente de OFF y el mapper de datos sucios (campos faltantes, idiomas mezclados, líquidos).
-  - [`src/ui/`](src/ui/) — atoms, modal accesible, y los envases dibujados en SVG.
-- **Escáner** nativo con `BarcodeDetector` (cero dependencias) + fallback manual.
+- **React 19 · Vite 8 · TypeScript · Tailwind v4 · Vitest.** Sin backend en v1. Liviano: solo React, sin dependencias de runtime extra.
+- **Feature-based**, con el dominio puro y testeado en aislamiento:
+  - [`src/features/stock/`](src/features/stock/) — el fold, tipos, aritmética con seguridad de unidad, alérgenos. `ponytail` **apagado** acá: la función objetivo es el modelado correcto.
+  - [`src/features/alta/`](src/features/alta/) — cliente de OFF + mapper de datos sucios.
+  - [`src/ui/`](src/ui/) — atoms, modal accesible, envases SVG.
 
 ## Documentos
 
-- [`00-scope.md`](00-scope.md) — el scope cerrado y la definición de terminado.
-- [`MARCA.md`](MARCA.md) — la identidad verbal y por qué el nombre (del árabe *qīrāṭ*, el quilate).
-- [`ROADMAP.md`](ROADMAP.md) — las 7 fases, cada una con algo verificable.
-- [`DESIGN-IS-2026-07-20/`](DESIGN-IS-2026-07-20/) — auditoría de diseño contra los 10 principios de
-  Dieter Rams. Veredicto: **REFINE, 21/30**; el eje (honestidad, #6) en **3/3**.
+- [`00-scope.md`](00-scope.md) — scope de producto, qué está hecho, qué falta, qué queda fuera y por qué.
+- [`ROADMAP.md`](ROADMAP.md) — las fases (modelo → frente → backend → facturación).
+- [`CLAUDE.md`](CLAUDE.md) — invariantes del dominio y cómo se trabaja acá.
+- [`MARCA.md`](MARCA.md) — identidad verbal y el porqué del nombre (del árabe *qīrāṭ*, el quilate).
+- [`DESIGN-IS-2026-07-20/`](DESIGN-IS-2026-07-20/) — auditoría de diseño (Dieter Rams). Veredicto: **REFINE, 21/30**; honestidad (#6) en **3/3**.
 
 ## Atribución
 
-Datos de producto de **Open Food Facts**, licencia **ODbL**; fotos **CC-BY-SA**. La atribución es
-obligatoria, no cortesía — y es argumento: explica por qué la app es humilde con lo que afirma.
+Datos de producto de **Open Food Facts**, licencia **ODbL**; fotos **CC-BY-SA**. Obligatoria, no cortesía.

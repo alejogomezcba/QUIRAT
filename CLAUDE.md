@@ -1,43 +1,102 @@
 # QUIRAT
 
-Back-office de dietética · stock derivado. Pieza de portfolio. **Marca ficticia** —
-se declara en la superficie de usuario desde el día uno.
+Sistema de stock para dietéticas y herboristerías. React + TypeScript + Vite.
+**Producto real:** hay una clienta (una dietética) que lo va a usar de prueba, y la
+intención es venderlo a varias. No es un ejercicio.
 
-Docs de fondo: [00-scope.md](00-scope.md) (cerrado, manda), [MARCA.md](MARCA.md),
-[ROADMAP.md](ROADMAP.md). Fases secuenciales; **el diseño es la fase 6**, va último.
+## Comandos
 
-## La tesis, en una línea
+```bash
+npm run dev
+npm test          # vitest
+npm run build     # tsc -b && vite build — tiene que pasar limpio
+npm run lint      # oxlint
+```
 
-`stock(producto, movimientos) => Cantidad`. El stock se **deriva**, nunca se guarda.
-El día que aparezca un campo `stock` en algún lado, la pieza dejó de existir.
+`npm test` y `npm run build` pasan antes de dar cualquier cosa por terminada.
 
-## Las tres reglas no negociables
+---
 
-Copiadas textuales del scope. No se resumen: son lo que evita que la app afirme
-ausencia. Un booleano en el lugar equivocado manda a alguien al hospital.
+## La tesis — romper esto es romper el producto
 
-1. **"Sin gluten."** Solo: "la ficha de Open Food Facts no lo declara". Es una
-   afirmación sobre la ficha, no sobre el producto.
-2. **"Beneficios."** OFF no tiene ese campo. Mostrarlos sería inventarlos.
-3. **Cualquier cosa en la que no distinga ausencia de dato de ausencia de alérgeno.**
+**El stock no es un campo. Es un `fold` sobre movimientos.**
 
-Corolario: alérgenos con tres estados (`fabricante` | `comercio` | `sin-cargar`),
-nunca un booleano. Una lista de alérgenos vacía se muestra como "nadie lo cargó",
-nunca como "no tiene".
+```ts
+stock(producto, movimientos) => Cantidad
+```
 
-## Ponytail
+El stock se **deriva**, nunca se guarda. El día que exista un campo `stock` guardado
+en algún lado, el producto perdió lo único que lo diferencia de un POS genérico.
 
-Prendido siempre, **apagado en `src/features/stock`** (el fold). Ahí la función
-objetivo es mostrar modelado de dominio: ponytail lo colapsaría a un campo `stock` y
-borraría justo el código que importa.
+Vive en `src/features/stock/`. Ahí el `ponytail` está APAGADO a propósito: la función
+objetivo es el modelado correcto, no el menor código. No "simplificar" ese módulo
+colapsando tipos o guardando el stock.
 
-## Constraints
+### Invariantes del dominio (ya implementados — respetarlos, no reinventarlos)
 
-- Sin backend, sin auth, sin pasarela. Persistencia: `localStorage` (fase 5) —
-  se persisten los movimientos, **nunca** el stock.
-- **ODbL**: atribución a Open Food Facts obligatoria. Fotos CC-BY-SA.
-- OFF: 1 llamada = 1 acción real del usuario. `User-Agent` propio.
+- **`Cantidad` nunca es un `number` pelado.** `Gramos` y `Unidades` son tipos
+  distintos que no se suman entre sí. El compilador lo impide y así tiene que quedar.
+- **Dinero en `Centavos` enteros.** Nunca floats para plata.
+- **`seq` es el orden total**, no la fecha. Dos movimientos pueden compartir fecha; el
+  fold ordena por `seq`. No ordenar por `fecha`.
+- **El `recuento` registra, no borra.** Es una medición absoluta que pisa el
+  acumulado a su `seq`; guarda lo contado, nunca la diferencia. Es la respuesta a
+  "¿dónde están los 300 gramos?".
+- **El `resto` del fraccionamiento es explícito.** Lo que se sacó del granel y no
+  entró en paquetes se registra como merma del proceso, no se redondea en silencio.
+- **La merma tiene motivo** (`merma|humedad|rotura|vencido`). No es un ajuste anónimo:
+  es plata que se compró y se tiró, y el dueño tiene que poder verla.
+- **El `switch` sobre `Movimiento` es exhaustivo** (`never` en el default). Un tipo
+  nuevo de movimiento obliga a manejarlo en cada lugar; `0` no es una respuesta válida
+  para un caso no previsto.
 
-## Stack
+---
 
-Vite + React + TypeScript.
+## Cómo se trabaja acá
+
+**El dominio ya está resuelto. No rehacerlo.** El trabajo pendiente es agregar lo que
+falta y hacer usable el frente — no reescribir `stock.ts`.
+
+**Un tipo nuevo de movimiento se agrega en la unión, no como caso especial.** Si algo
+es un evento que le pasa al inventario, es un `Movimiento` con su variante, y el fold
+lo maneja. No se resuelve con un flag suelto ni un campo en `Producto`.
+
+**El front va después del modelo.** Un frente lindo sobre un modelo incompleto es un
+producto que se ve bien y no sirve. Completar el dominio primero.
+
+**Honestidad con los datos que no se pueden leer.** `persistencia.ts` ya lo hace: si
+el esquema no coincide, no inventa un stock — declara incompatible. Mantener ese
+criterio en todo lo que toque datos.
+
+---
+
+## Estado y qué sigue
+
+Ver `ROADMAP.md` para las fases. Resumen:
+
+- **Dominio:** hecho y probado.
+- **Falta v1:** movimiento `pedido`, campo descripción, front usable, alta por foto.
+- **v2 (si la clienta lo adopta):** Firebase + multiusuario.
+- **v3 (opcional):** facturación ARCA.
+
+Ver `00-scope.md` para el porqué de cada decisión y lo que está
+explícitamente fuera de alcance.
+
+---
+
+## Fuera de alcance (decidido, no reabrir sin leer el scope)
+
+| Qué | Cuándo |
+|---|---|
+| Multiusuario / backend / Firebase | v2 |
+| Facturación ARCA | v3, si la pide |
+| E-commerce, pedidos online, pagos, envíos | Nunca acá — eso ya lo tiene con Pedix |
+
+QUIRAT es el stock que Pedix NO hace. No competir con Pedix: complementarlo.
+
+## Convenciones
+
+- Español rioplatense en comentarios y copy. Inglés en el código.
+- Sin dependencias nuevas sin justificar. Hoy el proyecto es solo React — mantenerlo
+  liviano.
+- `ponytail` PRENDIDO en todo el código MENOS `src/features/stock/` (ahí, apagado).

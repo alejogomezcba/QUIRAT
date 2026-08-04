@@ -1,171 +1,131 @@
-# ROADMAP — Back-office de dietética · Stock derivado
+# QUIRAT — Roadmap
 
-Para trabajar en VS Code con Claude Code. Fases secuenciales: cada una termina con
-algo verificable.
+Fases secuenciales. Cada una termina con algo verificable (`npm test && npm run build`
+en verde). No saltear el orden: el modelo antes que el frente, el frente antes que el
+backend.
 
-**La regla que ordena todo: el diseño es la fase 6.** Va último a propósito. Es tu
-fortaleza y tu tentación — si arrancás por ahí, en tres días tenés algo hermoso que
-no calcula nada, y la pieza no demuestra lo que vino a demostrar.
-
----
-
-## Los 4 plugins
-
-| Plugin | Qué hace | Cuándo |
-|---|---|---|
-| **claude-mem** | Captura lo que pasa en cada sesión, lo comprime e inyecta el contexto relevante en la siguiente. Guarda todo local en SQLite | **Siempre.** Este proyecto son varios días |
-| **ponytail** | Modo "senior vago": YAGNI, stdlib primero, sin abstracciones no pedidas. Marca cada atajo con un comentario `ponytail:` que nombra su ruta de mejora | **Siempre, MENOS fase 1** |
-| **feature-dev** | Planificación por fases y orquestación. *(No pude verificar sus detalles — ajustá esta fila con lo que sepas)* | Fase 0 y en cada cambio de fase |
-| **frontend-design** | Marco de diseño antes de codear: propósito, audiencia, dirección estética concreta. Evita el look genérico de IA | **Solo fase 6** |
-
-### Por qué ponytail se apaga en la fase 1
-
-Ponytail optimiza **el menor código que funcione**. Va a mirar la propagación de
-incertidumbre del mix y decir, con razón, que un `boolean` alcanza.
-
-En producción tendría razón. Pero esta pieza existe **para mostrar modelado de
-dominio**: su función objetivo es la opuesta. Ponytail borraría exactamente el
-código que te consigue el trabajo.
-
-No lo desinstales. Apagalo en `src/features/stock` y dejalo prendido en el resto —
-donde sí querés el menor código posible.
-
-### Nota sobre claude-mem
-
-Guarda todo local. Para desarrollo solo en tu máquina está bien; en una VM
-compartida hay reparos de seguridad reportados. No es tu caso.
+**Estado:** dominio hecho y probado. Empieza la fase 1.
 
 ---
 
-## Fase 0 — Setup
+## Fase 1 — Completar el dominio (v1)
 
-**Sale con:** proyecto que levanta, plugins configurados, cliente de OFF que trae
-un producto por código de barras.
+Todo monousuario, todo localStorage. Nada de servidor todavía.
 
-```bash
-npm create vite@latest dietetica -- --template react-ts
-cd dietetica && npm install && code .
-```
+### 1.1 — Movimiento `pedido` ("cuánto se encarga")
 
-En Claude Code:
-```
-/plugin        # confirmar ponytail, claude-mem, feature-dev instalados
-               # frontend-design instalado pero NO lo invoques hasta la fase 6
-```
+La clienta quiere ver lo pedido al proveedor que aún no llegó.
 
-- `CLAUDE.md` en la raíz. **Copiá las tres reglas no negociables del scope
-  textuales.** No las resumas: son lo que evita que la app afirme ausencia.
-- Cliente OFF mínimo: un `fetch` a
-  `https://world.openfoodfacts.org/api/v2/product/{barcode}.json` con `User-Agent`
-  propio.
-- Probalo con un código de barras real de tu alacena.
+- Nuevo tipo en la unión `Movimiento`: `{ tipo: 'pedido'; productoId; cantidad; ... }`.
+- **NO afecta el stock** — está en camino, no en el local. El fold lo ignora para el
+  cálculo de stock, pero se consulta aparte.
+- El `switch` exhaustivo va a obligar a manejarlo en `deltaGranel`/`deltaEnvasado`
+  (devolviendo 0 explícito, con comentario de por qué) — eso es correcto, no un parche.
+- **Alerta:** un producto con un `pedido` abierto muestra "ya pedido" para no
+  duplicar la compra.
+- **Conciliación:** cuando llega, se registra la `compra`. Empezar con cierre
+  MANUAL del pedido (más simple y más honesto que adivinar que una compra cierra un
+  pedido).
+- Tests: un pedido no mueve el stock; un producto con pedido abierto se detecta.
 
-**No escribas UI todavía.**
+**Verificable:** se registra un pedido, el stock no cambia, aparece la marca de
+"pedido".
 
----
+### 1.2 — Campo descripción, alérgenos ocultos
 
-## Fase 1 — El fold · **PONYTAIL APAGADO**
+- Agregar `descripcion?: string` a `Producto` (texto libre: para qué sirve la hierba,
+  beneficios).
+- Los alérgenos **no se borran** — se ocultan por configuración. La clienta no los
+  usa; otras dietéticas sí. Es una feature que se vende, no que se elimina.
+- Tests: el producto acepta y muestra descripción; sin alérgenos cargados no rompe.
 
-**El corazón. Sin una sola línea de UI.**
+**Verificable:** un producto tiene descripción visible y los alérgenos no aparecen en
+la UI de la clienta.
 
-**Sale con:** tests verdes que prueban que el stock derivado da exacto.
+### Fin de fase 1: el modelo está completo
 
-- `type Producto` como unión discriminada: `granel` | `envasado`
-- `type Movimiento`: `compra` | `venta` | `ajuste` | `fraccionamiento`
-- `type Cantidad`: gramos o unidades. **Nunca un `number` pelado** — un gramo y una
-  unidad no se suman, y el compilador lo tiene que impedir
-- **`stock(producto, movimientos) => Cantidad`** — fold puro. El corazón
-- `MotivoAjuste`: merma | humedad | rotura | vencido | recuento. **Obligatorio**
-- Alérgenos con tres estados: `fabricante` | `comercio` | `sin-cargar`
-- Precio y costo en centavos, entero
-
-**Tests primero.** Los tres que importan:
-
-1. 50 movimientos mezclados → el stock da exacto
-2. Fraccionamiento que no cierra: 25 kg → 48 paquetes de 500 g + resto explícito
-3. Mix de alérgenos donde uno es `sin-cargar` → el resultado es incierto, no "sin"
-
-Si ponytail está prendido acá, te colapsa el fold en un campo `stock` y perdés la
-pieza. Es literalmente el código que te consigue el trabajo.
-
-## Fase 2 — Datos sucios · ponytail prendido
-
-**Sale con:** escaneás un EAN y el producto se da de alta con datos reales.
-
-- Cliente OFF: `GET /api/v2/product/{ean}.json` con `User-Agent` propio
-- Mapeo OFF → tus tipos. **Acá vive la suciedad:** campos faltantes, idiomas
-  mezclados, productos sin foto, `allergens_tags` ausente
-- **Loading / error / vacío / éxito / retry**
-- EAN que OFF no conoce → alta manual, no un error
-- Atribución ODbL visible
-
-**El trabajo real de esta fase es el mapper.** Una ficha sin `allergens_tags` no es
-un error: es el caso normal. Sale como `sin-cargar`, nunca como lista vacía.
-
-## Fase 3 — UI mínima y fea · ponytail prendido, **frontend-design apagado**
-
-**Sale con:** todo funciona, nada es lindo.
-
-HTML sin estilos, o casi.
-
-**Esta fase se siente mal a propósito.** Vas a querer abrir frontend-design. No.
-Primero que ande.
+Las cuatro cantidades que pidió la clienta —queda / fraccionado / se vende / se
+encarga— existen todas en el dominio. Recién ahora se toca el frente.
 
 ---
 
-## Fase 4 — Escáner · ponytail prendido
+## Fase 2 — Front usable (v1)
 
-**Sale con:** escaneás algo de tu alacena y se da de alta.
+El grueso del trabajo, y tu terreno. Es la diferencia entre que la clienta lo abra o
+vuelva al celular.
 
-- `BarcodeDetector` + `getUserMedia`
-- Fallback: input manual de código. Firefox y iOS no lo soportan igual
-- Permiso denegado → decilo, no rompas
+### 2.1 — Dirección visual
 
----
+- Moderno, intuitivo, rápido. Se usa en el mostrador, a veces apurada.
+- Usar `frontend-design` (skill) para fijar la dirección antes de codear, y evitar el
+  look genérico.
+- Sistema de tokens (variables CSS) desde el principio.
 
-## Fase 5 — Persistencia · ponytail prendido
+### 2.2 — Las cuatro vistas del producto
 
-**Sale con:** refrescás y el inventario sigue ahí.
+En la ficha de cada producto, juntas y claras: **cuánto queda, cuánto fraccionado,
+cuánto se vende, cuánto se encarga.** Es lo que la clienta nombró textualmente.
 
-- `localStorage` para productos y movimientos
-- **Se persisten los movimientos, nunca el stock.** El stock se recalcula al
-  cargar. Si guardás el stock, tiraste la tesis a la basura
-- Filtros de categoría **en la URL** — un link compartido reabre el mismo estado
+### 2.3 — Alertas de stock bajo
 
----
+Visibles sin buscarlas. Un lugar donde ella entra y ve, sin filtrar, qué está por
+acabarse.
 
-## Fase 6 — Diseño · **AHORA SÍ frontend-design**
+### 2.4 — Alta rápida desde el celular
 
-**Sale con:** se ve como algo que alguien usaría.
+- Sacar foto → cargar datos con el pulgar. El `Scanner.tsx` ya es la base.
+- **Responsive de verdad:** el alta pensada para el pulgar en el mostrador; los
+  reportes, más cómodos en pantalla grande. No es "que entre en el ancho".
+- Probar en un teléfono real, no solo en el emulador.
 
-Ahora abrís frontend-design. Pedile dirección estética explícita: **clara, densa,
-casi de planilla.** Es una herramienta de mostrador, no una landing. Lo contrario de
-EQUO. Si te sale oscuro premium, es la segunda foto del mismo truco.
-
-Dos cosas tienen que **verse** distintas, no solo decir cosas distintas:
-- Un alérgeno `sin-cargar` vs uno `declarado-ausente`
-- Un stock derivado limpio vs uno con ajustes de merma detrás
-
----
-
-## Fase 7 — Auditoría
-
-**Tu propio proceso.** `DESIGN-IS-<fecha>/` con scope, evidence, scorecard, verdict.
-
-Puntuá el principio #6 primero. Si da menos de 2, no importa el resto.
+**Verificable:** la clienta da de alta un producto con el celular, carga una compra,
+la fracciona, registra una merma, y ve las alertas — todo sin que le resulte incómodo.
 
 ---
 
-## Chequeo entre fases
+## Fase 3 — v2, solo si la clienta lo adopta
 
-Antes de pasar a la siguiente:
+No se construye hasta que ella lo esté usando y el multiusuario haga falta de verdad.
 
-- [ ] ¿Salió lo que la fase decía que salía?
-- [ ] ¿Los tests pasan?
-- [ ] ¿Agregué algo que no está en los 7 puntos del scope? → **borralo**
-- [ ] ¿Ponytail está donde corresponde para la fase que viene?
+### 3.1 — Backend Firebase (Blaze)
 
-**Si en la fase 3 estás eligiendo colores, volvé a la fase 1.**
+- Reusar la experiencia de SIGEFA.
+- `persistencia.ts` es el único punto que cambia: hoy lee/escribe localStorage,
+  pasa a Firestore. El resto del código no debería enterarse.
+- **Refactor async primero, todavía contra localStorage** — separar el cambio de
+  "sincrónico → asincrónico" del cambio de backend, para no debuggear los dos juntos.
 
-Y el chequeo que resume todo: **¿el stock sigue siendo derivado?** El día que
-aparezca un campo `stock` en algún lado, la pieza dejó de existir.
+### 3.2 — Multiusuario + multi-local
+
+- Cuentas. Ella y el marido sobre el mismo stock, con la verdad única en el servidor.
+- **`localId` en cada dato** desde el diseño de esta fase. El producto es para varias
+  dietéticas; ella es la primera. Preverlo cuesta un campo; agregarlo después, una
+  migración con datos reales.
+- Decisión a tomar: qué gana si dos cargan a la vez (propuesta: última escritura
+  gana, con registro — el modelo event-sourced ayuda, porque son movimientos que se
+  agregan, no un stock que se pisa).
+
+### 3.3 — Cobro
+
+- Empieza cuando empieza tu costo (Blaze). No antes.
+- v1 fue gratis: "usalo un mes, si no te sirve no me debés nada".
+
+---
+
+## Fase 4 — Facturación ARCA (v3, opcional)
+
+Solo si la clienta la pide y vos querés. Es un producto entero (es SIGEFA), no una
+feature.
+
+- Se **deriva** de las ventas ya registradas — mismo patrón que el stock se deriva de
+  los movimientos. El modelo ya deja la puerta abierta.
+- Reusa el web service de ARCA de SIGEFA.
+- Se enchufa; no se mezcla con el núcleo de stock.
+
+---
+
+## La regla que ordena todo
+
+**Modelo → frente → backend → facturación.** Cada flecha es una versión, y ninguna
+empieza antes de que la anterior funcione. Es la misma lección del otro proyecto: lo
+que se ve va después de lo que tiene que ser correcto.
