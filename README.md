@@ -37,14 +37,16 @@ Resuelto y probado — es lo que ningún POS genérico hace y lo que le da valor
 - **Recuento** = medición absoluta que **registra, no borra** ("hay 8300" pisa el acumulado a su `seq`).
 - **Alérgenos en 3 estados por fuente** (`fabricante | comercio | sin-cargar`) — nunca un booleano, nunca "sin gluten".
 - **Escáner** por EAN con `BarcodeDetector` nativo + fallback manual, y mapper de datos sucios de Open Food Facts.
+- **Movimiento `pedido`** — la 4ª cantidad ("cuánto se encarga"). No afecta el stock (está en camino); dispara la marca "ya pedido"; se cierra manual desde el historial.
+- **Campo `descripcion`** (para qué sirve una hierba, beneficios) + **alérgenos ocultables** por config (default oculto para la clienta; se venden a otras dietéticas).
+- **Las cuatro cantidades juntas** en el detalle (queda / fraccionado / se vende / se encarga), **alerta de stock bajo** arriba sin filtrar, y **ergonomía mobile** (campos táctiles, modal como hoja, acciones fijas al pulgar).
 
 ## Qué falta para v1
 
-En orden — **el modelo antes que el frente** (ver [`ROADMAP.md`](ROADMAP.md)):
-
-1. **Movimiento `pedido`** — la 4ª cantidad ("cuánto se encarga"). No afecta el stock (está en camino); dispara alerta "ya pedido".
-2. **Campo `descripcion`** (para qué sirve una hierba, beneficios) + alérgenos ocultables por config.
-3. **Front usable** — mobile-first para el alta con el pulgar en el mostrador, las 4 vistas juntas (queda / fraccionado / se vende / se encarga), alertas de stock bajo, responsive de verdad.
+**Nada de código.** Fase 1 (dominio) y fase 2 (frente) están hechas y probadas. El único paso que
+queda es el que no se testea con código: **ponérselo en el celular a la clienta** y mirarla usarlo en
+el mostrador. Fase 3 (Firebase / multiusuario) no arranca hasta que lo adopte — construirla antes
+sería trabajo sin señal. Ver [`ROADMAP.md`](ROADMAP.md).
 
 ## Plan de versiones
 
@@ -59,7 +61,7 @@ En orden — **el modelo antes que el frente** (ver [`ROADMAP.md`](ROADMAP.md)):
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # 20 tests — el fold, el recuento que no conmuta, el mapper de OFF
+npm test         # 28 tests — el fold, el recuento que no conmuta, el pedido, las cuatro cantidades
 npm run build    # tsc -b && vite build (tiene que pasar limpio)
 ```
 

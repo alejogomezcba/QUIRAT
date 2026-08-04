@@ -4,7 +4,9 @@ Fases secuenciales. Cada una termina con algo verificable (`npm test && npm run 
 en verde). No saltear el orden: el modelo antes que el frente, el frente antes que el
 backend.
 
-**Estado:** dominio hecho y probado. Empieza la fase 1.
+**Estado:** fase 1 (dominio completo) y fase 2 (frente usable) **hechas y probadas** (28 tests
+en verde). Lo único abierto de fase 2 es probarlo en un teléfono real con la clienta —no es
+código. Fase 3 no arranca hasta que ella lo adopte.
 
 ---
 
@@ -28,8 +30,8 @@ La clienta quiere ver lo pedido al proveedor que aún no llegó.
   pedido).
 - Tests: un pedido no mueve el stock; un producto con pedido abierto se detecta.
 
-**Verificable:** se registra un pedido, el stock no cambia, aparece la marca de
-"pedido".
+**Verificable:** ✅ **hecho** — se registra un pedido, el stock no cambia, aparece la
+marca de "pedido". Cierre manual desde el historial.
 
 ### 1.2 — Campo descripción, alérgenos ocultos
 
@@ -39,8 +41,8 @@ La clienta quiere ver lo pedido al proveedor que aún no llegó.
   usa; otras dietéticas sí. Es una feature que se vende, no que se elimina.
 - Tests: el producto acepta y muestra descripción; sin alérgenos cargados no rompe.
 
-**Verificable:** un producto tiene descripción visible y los alérgenos no aparecen en
-la UI de la clienta.
+**Verificable:** ✅ **hecho** — un producto tiene descripción visible y los alérgenos
+no aparecen en la UI de la clienta (toggle "Alérgenos" en el header, default oculto).
 
 ### Fin de fase 1: el modelo está completo
 
@@ -78,8 +80,11 @@ acabarse.
   reportes, más cómodos en pantalla grande. No es "que entre en el ancho".
 - Probar en un teléfono real, no solo en el emulador.
 
-**Verificable:** la clienta da de alta un producto con el celular, carga una compra,
-la fracciona, registra una merma, y ve las alertas — todo sin que le resulte incómodo.
+**Verificable:** ✅ **código hecho** — las cuatro cantidades juntas en el detalle, la
+banda "Por acabarse" arriba sin filtrar, campos táctiles de 44px, modal como hoja
+inferior y acciones fijas al alcance del pulgar. Falta el único punto que no se testea
+con código: mirarla dar de alta / cargar / fraccionar / registrar una merma en un
+teléfono real, sin que le resulte incómodo.
 
 ---
 

@@ -74,8 +74,9 @@ criterio en todo lo que toque datos.
 
 Ver `ROADMAP.md` para las fases. Resumen:
 
-- **Dominio:** hecho y probado.
-- **Falta v1:** movimiento `pedido`, campo descripción, front usable, alta por foto.
+- **v1:** completa y probada (28 tests). Dominio (incluye `pedido` y las cuatro cantidades),
+  campo descripción, alérgenos ocultables, frente usable con ergonomía mobile. Falta lo único
+  que no se testea con código: probarlo en el celular con la clienta.
 - **v2 (si la clienta lo adopta):** Firebase + multiusuario.
 - **v3 (opcional):** facturación ARCA.
 
