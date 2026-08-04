@@ -160,3 +160,30 @@ export function cantidadPedida(producto: Producto, movimientos: Movimiento[]): C
   }
   return abiertos.reduce<Unidades>((acc, p) => sumar(acc, comoUnidades(p.cantidad)), un(0));
 }
+
+// ── Las otras dos de "las cuatro cantidades" que pidió la clienta ────────────────────
+// "cuánto se vende": total histórico vendido de este producto. No es el stock (ese ya bajó por
+// la venta) — es rotación: cuánto salió por mostrador desde siempre. Suma las ventas, nada más.
+export function totalVendido(producto: Producto, movimientos: Movimiento[]): Cantidad {
+  const ventas = movimientos.filter(
+    (m): m is Extract<Movimiento, { tipo: 'venta' }> => m.tipo === 'venta' && m.productoId === producto.id,
+  );
+  if (producto.tipo === 'granel') {
+    return ventas.reduce<Gramos>((acc, v) => sumar(acc, comoGramos(v.cantidad)), g(0));
+  }
+  return ventas.reduce<Unidades>((acc, v) => sumar(acc, comoUnidades(v.cantidad)), un(0));
+}
+
+// "cuánto fraccionado": cuántas unidades hay AHORA en los paquetes que salieron de este granel.
+// No es lo que se fraccionó alguna vez (eso ya se puede haber vendido) — es el stock ACTUAL de los
+// envasados hijos. Por eso vuelve a llamar al fold sobre cada hijo, no acumula el histórico.
+export function fraccionadoActual(granelId: string, productos: Producto[], movimientos: Movimiento[]): Unidades {
+  const hijos = new Set(
+    movimientos
+      .filter((m): m is Extract<Movimiento, { tipo: 'fraccionamiento' }> => m.tipo === 'fraccionamiento' && m.desde.productoId === granelId)
+      .map((m) => m.hacia.productoId),
+  );
+  return productos
+    .filter((p): p is Extract<Producto, { tipo: 'envasado' }> => p.tipo === 'envasado' && hijos.has(p.id))
+    .reduce<Unidades>((acc, e) => sumar(acc, comoUnidades(stock(e, movimientos))), un(0));
+}

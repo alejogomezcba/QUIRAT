@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stock, fraccionar, pedidosAbiertos, tienePedidoAbierto, cantidadPedida } from './stock';
+import { stock, fraccionar, pedidosAbiertos, tienePedidoAbierto, cantidadPedida, totalVendido, fraccionadoActual } from './stock';
 import { combinar, estadoDe } from './alergenos';
 import { centavos, g, un, type Movimiento, type NuevoMovimiento, type Producto, type EstadoAlergeno } from './tipos';
 
@@ -56,6 +56,27 @@ describe('Pedido — encargo al proveedor: NO toca el stock, se consulta aparte'
   it('un pedido de OTRO producto no cuenta como pedido propio', () => {
     const movs = conSeq([{ tipo: 'pedido', productoId: 'otro', cantidad: g(5_000), fecha: 'a' }]);
     expect(tienePedidoAbierto('almendras', movs)).toBe(false);
+  });
+});
+
+describe('Las cuatro cantidades — se vende y fraccionado (fase 2.2)', () => {
+  it('totalVendido suma las ventas y NO es el stock (el stock ya bajó por vender)', () => {
+    const movs = conSeq([
+      { tipo: 'compra', productoId: 'almendras', cantidad: g(10_000), costo: centavos(0), fecha: 'a' },
+      { tipo: 'venta', productoId: 'almendras', cantidad: g(2_000), precio: centavos(0), fecha: 'b' },
+      { tipo: 'venta', productoId: 'almendras', cantidad: g(500), precio: centavos(0), fecha: 'c' },
+    ]);
+    expect(totalVendido(almendrasGranel, movs)).toEqual(g(2_500));
+    expect(stock(almendrasGranel, movs)).toEqual(g(7_500)); // rotación ≠ stock
+  });
+
+  it('fraccionadoActual = stock ACTUAL de los paquetes hijos (lo vendido ya no cuenta)', () => {
+    const movs = conSeq([
+      { tipo: 'compra', productoId: 'almendras', cantidad: g(10_000), costo: centavos(0), fecha: 'a' },
+      fraccionar('almendras', 'almendras-500', g(2_000), 4, g(500), 'b'), // 4 paquetes armados
+      { tipo: 'venta', productoId: 'almendras-500', cantidad: un(1), precio: centavos(0), fecha: 'c' }, // se vende 1
+    ]);
+    expect(fraccionadoActual('almendras', [almendrasGranel, almendras500], movs)).toEqual(un(3)); // 4 − 1
   });
 });
 

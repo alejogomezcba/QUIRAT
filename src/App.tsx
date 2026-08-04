@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { stock, fraccionar, picoStock, pedidosAbiertos, tienePedidoAbierto } from './features/stock/stock';
+import { stock, fraccionar, picoStock, pedidosAbiertos, tienePedidoAbierto, cantidadPedida, totalVendido, fraccionadoActual } from './features/stock/stock';
 import { estadoDe } from './features/stock/alergenos';
 import { NivelVisual } from './ui/Frasco';
 import { Modal } from './ui/Modal';
@@ -96,6 +96,12 @@ function nivel(p: Producto, movs: Movimiento[]): { fraccion: number; pct: number
   return { fraccion, pct: Math.round(fraccion * 100) };
 }
 
+// Stock bajo: por debajo del 15% de su pico. Exige pico > 0 para no gritar por un producto recién
+// creado que nunca tuvo nada — eso no es "por acabarse", es "todavía sin cargar".
+function estaBajo(p: Producto, movs: Movimiento[]): boolean {
+  return picoStock(p, movs) > 0 && nivel(p, movs).fraccion < 0.15;
+}
+
 const ETIQUETA_CONF: Record<Confianza, string> = {
   fabricante: 'fabricante', comercio: 'comercio', 'sin-cargar': 'sin cargar',
 };
@@ -137,6 +143,28 @@ function Resumen({ productos, movimientos }: { productos: Producto[]; movimiento
       <StatTile n={movimientos.length} label="movimientos" nota="el stock es su fold" />
       <StatTile n={conAjustes} label="con ajustes" nota="stock corregido" alerta={conAjustes > 0} />
       <StatTile n={sinCargar} label="ficha sin cargar" nota="nadie la declaró" alerta={sinCargar > 0} />
+    </div>
+  );
+}
+
+// ── Alerta de stock bajo: lo que está por acabarse, arriba y sin buscarlo ────────────
+function AlertasStock({ productos, movimientos, onVer }: { productos: Producto[]; movimientos: Movimiento[]; onVer: (id: string) => void }) {
+  const bajos = productos.filter((p) => estaBajo(p, movimientos));
+  if (bajos.length === 0) return null;
+  return (
+    <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-acento/40 bg-acento-suave px-3.5 py-2.5 text-[13px]">
+      <span className="font-semibold text-acento">Por acabarse ({bajos.length})</span>
+      <span className="flex flex-wrap gap-1.5">
+        {bajos.map((p) => (
+          <button
+            key={p.id}
+            onClick={() => onVer(p.id)}
+            className="cursor-pointer rounded-full border border-acento/40 bg-superficie px-2.5 py-0.5 text-tinta transition-colors hover:border-acento"
+          >
+            {p.nombre} · <span className="font-mono tabular-nums">{stockCorto(stock(p, movimientos)).principal}</span>
+          </button>
+        ))}
+      </span>
     </div>
   );
 }
@@ -233,6 +261,7 @@ function Inventario_App() {
       </p>
 
       <Resumen productos={productos} movimientos={movimientos} />
+      <AlertasStock productos={productos} movimientos={movimientos} onVer={setVerHistorial} />
 
       <section>
         <div className="mb-4 flex flex-wrap items-center gap-1.5">
@@ -295,6 +324,7 @@ function Inventario_App() {
         <Modal titulo={`Historial — ${prodHist.nombre}`} onCerrar={() => setVerHistorial(null)}>
           <Historial
             producto={prodHist}
+            productos={productos}
             movimientos={movimientos}
             onCerrarPedido={(pedidoSeq) => agregarMov({ tipo: 'pedido-cerrado', productoId: prodHist.id, pedidoSeq, fecha: ahora() })}
           />
@@ -318,7 +348,7 @@ function InventarioCards({
         const ajustado = tieneAjustes(p.id, movimientos);
         const pedido = tienePedidoAbierto(p.id, movimientos);
         const pres = presentes(p.alergenos);
-        const reponer = fraccion < 0.15;
+        const reponer = estaBajo(p, movimientos);
         const s = stockCorto(actual);
         const a = aspectoDe(p);
         return (
@@ -675,8 +705,33 @@ function Fraccionar({
   );
 }
 
+// ── Las cuatro cantidades que la clienta nombró, juntas y claras ─────────────────────
+// queda / fraccionado / se vende / se encarga. "Fraccionado" es concepto de granel (un envasado
+// ES el fraccionado) → en envasado va "—". Todas derivadas: ninguna se guarda.
+function CantCelda({ label, valor, fuerte, alerta }: { label: string; valor: string; fuerte?: boolean; alerta?: boolean }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-lg border border-linea-2 bg-superficie px-3 py-2">
+      <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-tinta-3">{label}</span>
+      <span className={cn('font-mono text-[15px] leading-none tabular-nums', fuerte ? 'font-bold' : 'font-medium text-tinta-2', alerta && '!text-acento')}>{valor}</span>
+    </div>
+  );
+}
+
+function CuatroCantidades({ producto, productos, movimientos }: { producto: Producto; productos: Producto[]; movimientos: Movimiento[] }) {
+  const corta = (c: Cantidad) => (c.valor === 0 ? '—' : stockCorto(c).principal);
+  const fraccionado = producto.tipo === 'granel' ? fraccionadoActual(producto.id, productos, movimientos) : null;
+  return (
+    <div className="mb-3 grid grid-cols-4 gap-2 max-[420px]:grid-cols-2">
+      <CantCelda label="Queda" valor={stockCorto(stock(producto, movimientos)).principal} fuerte alerta={estaBajo(producto, movimientos)} />
+      <CantCelda label="Fraccionado" valor={fraccionado ? corta(fraccionado) : '—'} />
+      <CantCelda label="Se vende" valor={corta(totalVendido(producto, movimientos))} />
+      <CantCelda label="Se encarga" valor={corta(cantidadPedida(producto, movimientos))} />
+    </div>
+  );
+}
+
 // ── Historial de un producto: cada gramo con su porqué ──────────────────────────────
-function Historial({ producto, movimientos, onCerrarPedido }: { producto: Producto; movimientos: Movimiento[]; onCerrarPedido: (pedidoSeq: number) => void }) {
+function Historial({ producto, productos, movimientos, onCerrarPedido }: { producto: Producto; productos: Producto[]; movimientos: Movimiento[]; onCerrarPedido: (pedidoSeq: number) => void }) {
   const suyos = movimientos.filter((m) =>
     m.tipo === 'fraccionamiento' ? m.desde.productoId === producto.id || m.hacia.productoId === producto.id : m.productoId === producto.id,
   );
@@ -686,7 +741,7 @@ function Historial({ producto, movimientos, onCerrarPedido }: { producto: Produc
   return (
     <div>
       {producto.descripcion && <p className="mb-3 rounded-lg bg-linea-2/50 px-3 py-2 text-[13px] leading-[1.55] text-tinta-2">{producto.descripcion}</p>}
-      <p className="mb-3">Stock derivado ahora: <span className="font-mono text-sm font-semibold tabular-nums">{fmtCantidad(stock(producto, movimientos))}</span></p>
+      <CuatroCantidades producto={producto} productos={productos} movimientos={movimientos} />
       {abiertos.length > 0 && (
         <div className="mb-3 rounded-lg border border-linea bg-linea-2/40 p-3">
           <p className="mb-2 text-[13px] font-semibold">Pedidos abiertos <small className="font-normal text-tinta-2">· en camino, no cuentan al stock</small></p>
