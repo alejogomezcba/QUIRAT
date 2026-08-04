@@ -39,9 +39,16 @@
   tbody tr:hover { background: #fbfcfd; }
 
   label { display: inline-flex; flex-direction: column; gap: 5px; margin: 0; font-size: 12px; color: var(--color-tinta-2); }
-  input, select { padding: 9px 11px; min-width: 120px; background: var(--color-superficie); border: 1px solid var(--color-linea); border-radius: 8px; color: var(--color-tinta); font: 14px var(--font-sans); }
-  input::placeholder { color: var(--color-tinta-3); }
-  input:focus-visible, select:focus-visible { outline: none; border-color: var(--color-acento); box-shadow: 0 0 0 3px var(--color-acento-suave); }
+  /* font 16px, no 14px: por debajo de 16, iOS hace zoom al enfocar el campo. En el mostrador molesta. */
+  input, select, textarea { padding: 10px 12px; min-width: 120px; background: var(--color-superficie); border: 1px solid var(--color-linea); border-radius: 8px; color: var(--color-tinta); font: 16px/1.4 var(--font-sans); }
+  textarea { min-width: 0; width: 100%; }
+  input::placeholder, textarea::placeholder { color: var(--color-tinta-3); }
+  input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--color-acento); box-shadow: 0 0 0 3px var(--color-acento-suave); }
+
+  /* Mostrador con el pulgar: en pantallas táctiles, campos de 44px (el mínimo cómodo para el dedo). */
+  @media (pointer: coarse) {
+    input, select, textarea { min-height: 44px; }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
