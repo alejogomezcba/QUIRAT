@@ -43,6 +43,10 @@ function deltaGranel(id: string, m: MovimientoDelta): Gramos {
       // Sale del cajón TODO lo que se sacó (paquetes + resto). El resto no vuelve al granel:
       // es merma explícita del proceso (la cuchara, lo que se cae, el polvo).
       return m.desde.productoId === id ? g(-m.desde.cantidad.valor) : g(0);
+    case 'pedido':
+    case 'pedido-cerrado':
+      // No afectan el stock: el pedido está en camino (no en el local), el cierre es sólo estado.
+      return g(0);
     default: {
       // El compilador obliga a manejar cada variante nueva acá: 0 sería una respuesta
       // plausible y equivocada para un caso no previsto. Mismo argumento que Cantidad sobre number.
@@ -63,6 +67,10 @@ function deltaEnvasado(id: string, m: MovimientoDelta): Unidades {
       return m.productoId === id ? comoUnidades(m.cantidad) : un(0);
     case 'fraccionamiento':
       return m.hacia.productoId === id ? m.hacia.cantidad : un(0);
+    case 'pedido':
+    case 'pedido-cerrado':
+      // No afectan el stock: el pedido está en camino (no en el local), el cierre es sólo estado.
+      return un(0);
     default: {
       const _exhaustivo: never = m;
       throw new Error(`movimiento no manejado: ${JSON.stringify(_exhaustivo)}`);
@@ -125,4 +133,30 @@ export function fraccionar(
     resto: g(resto),
     fecha,
   };
+}
+
+// ── Pedidos ("cuánto se encarga") — no tocan el stock, se derivan aparte ─────────────
+// Un pedido está ABIERTO hasta que un `pedido-cerrado` lo referencia por su seq. Event-sourced:
+// no se muta el pedido; el cierre es otro evento. Así el "ya pedido" se apaga sin borrar historia.
+export function pedidosAbiertos(id: string, movimientos: Movimiento[]): Array<Extract<Movimiento, { tipo: 'pedido' }>> {
+  const cerrados = new Set(
+    movimientos.filter((m): m is Extract<Movimiento, { tipo: 'pedido-cerrado' }> => m.tipo === 'pedido-cerrado').map((m) => m.pedidoSeq),
+  );
+  return movimientos.filter(
+    (m): m is Extract<Movimiento, { tipo: 'pedido' }> => m.tipo === 'pedido' && m.productoId === id && !cerrados.has(m.seq),
+  );
+}
+
+// ¿Hay un pedido abierto? Para la alerta "ya pedido, no lo vuelvas a pedir".
+export function tienePedidoAbierto(id: string, movimientos: Movimiento[]): boolean {
+  return pedidosAbiertos(id, movimientos).length > 0;
+}
+
+// La 4ª cantidad: cuánto está encargado y sin llegar (suma de los pedidos abiertos).
+export function cantidadPedida(producto: Producto, movimientos: Movimiento[]): Cantidad {
+  const abiertos = pedidosAbiertos(producto.id, movimientos);
+  if (producto.tipo === 'granel') {
+    return abiertos.reduce<Gramos>((acc, p) => sumar(acc, comoGramos(p.cantidad)), g(0));
+  }
+  return abiertos.reduce<Unidades>((acc, p) => sumar(acc, comoUnidades(p.cantidad)), un(0));
 }

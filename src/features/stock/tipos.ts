@@ -44,6 +44,8 @@ export type Aspecto = { contenedor: Contenedor; contenido: Contenido };
 
 // ── Producto ──────────────────────────────────────────────────────────────
 // Unión discriminada. El split que ningún POS genérico hace: granel pesa, envasado cuenta.
+// `descripcion`: texto libre opcional (para qué sirve la hierba, el té, beneficios). No lo pide OFF
+// ni toca el stock — es la nota del mostrador. Se muestra en el detalle. Vive en las dos variantes.
 export type Producto =
   | {
       tipo: 'granel';
@@ -51,6 +53,7 @@ export type Producto =
       nombre: string;
       precioPorKg: Centavos;
       alergenos: Alergenos;
+      descripcion?: string;
       aspecto?: Aspecto;
     }
   | {
@@ -61,6 +64,7 @@ export type Producto =
       pesoNeto: Gramos; // peso de un paquete
       precioUnitario: Centavos;
       alergenos: Alergenos;
+      descripcion?: string;
       aspecto?: Aspecto;
     };
 
@@ -95,7 +99,14 @@ export type Movimiento =
       desde: { productoId: string; cantidad: Gramos }; // sale del granel (todo lo que se sacó del cajón)
       hacia: { productoId: string; cantidad: Unidades }; // entra al envasado (paquetes armados)
       resto: Gramos; // lo que se sacó y no entró en paquetes. Explícito: no se redondea en silencio.
-    });
+    })
+  // pedido = un ENCARGO al proveedor. NO afecta el stock: está en camino, no en el local. El fold
+  // lo ignora para el cálculo; se consulta aparte ("cuánto se encarga"). Un pedido abierto dispara
+  // la alerta "ya pedido" para no duplicar la compra.
+  | (MovBase & { tipo: 'pedido'; productoId: string; cantidad: Cantidad })
+  // pedido-cerrado = cierre MANUAL de un pedido (llegó, o se canceló). Event-sourced: cerrar es un
+  // evento nuevo, no mutar el pedido. Referencia al pedido por su seq. Tampoco toca el stock.
+  | (MovBase & { tipo: 'pedido-cerrado'; productoId: string; pedidoSeq: number });
 
 // Un movimiento recién creado, antes de que el store le asigne su seq (orden total).
 // Los constructores (UI, fraccionar) devuelven esto; el store estampa el seq en un solo lugar.

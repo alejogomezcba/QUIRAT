@@ -1,5 +1,5 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { stock, fraccionar, picoStock } from './features/stock/stock';
+import { createContext, useContext, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { stock, fraccionar, picoStock, pedidosAbiertos, tienePedidoAbierto } from './features/stock/stock';
 import { estadoDe } from './features/stock/alergenos';
 import { NivelVisual } from './ui/Frasco';
 import { Modal } from './ui/Modal';
@@ -12,6 +12,10 @@ import { buscarEan, type Busqueda } from './features/alta/buscar';
 import { Scanner } from './features/alta/Scanner';
 import { usePersistedState, useCategoriaURL, estadoEsquema, marcarEsquema, resetearDatos } from './persistencia';
 import { PRODUCTOS_SEMILLA, MOVIMIENTOS_SEMILLA } from './seed';
+
+// Alérgenos: sistema completo pero OCULTABLE por config. La clienta no los usa; otras dietéticas sí
+// (feature que se vende, no que se borra). Default oculto: la clienta no los ve sin tocar nada.
+const AlergenosVisibles = createContext(false);
 
 const MOTIVOS: MotivoAjuste[] = ['merma', 'humedad', 'rotura', 'vencido'];
 const ALERGENOS: Alergeno[] = ['gluten', 'lacteos', 'frutos-secos', 'soja', 'huevo', 'sesamo'];
@@ -180,6 +184,7 @@ function Inventario_App() {
   const [verHistorial, setVerHistorial] = useState<string | null>(null);
   const [modal, setModal] = useState<Modalidad>(null);
   const [prodMov, setProdMov] = useState(''); // producto preseleccionado al abrir "movimiento"
+  const [verAlergenos, setVerAlergenos] = usePersistedState<boolean>('quirat.verAlergenos', false);
 
   // Carga del inventario de ejemplo: primera visita, o demo intacto de una versión anterior.
   // Si el dueño vació o tocó los productos, no se pisa nada.
@@ -217,6 +222,7 @@ function Inventario_App() {
   const prodHist = productos.find((p) => p.id === verHistorial);
 
   return (
+    <AlergenosVisibles.Provider value={verAlergenos}>
     <main>
       <Masthead demo />
       <p className="mt-3.5 rounded-lg border border-linea bg-superficie px-3.5 py-[11px] text-[12.5px] leading-[1.55] text-tinta-2">
@@ -251,6 +257,10 @@ function Inventario_App() {
             <Button variant="sec" className="!px-3.5 !py-2" onClick={() => abrirMovimiento()}>Movimiento</Button>
             <Button variant="sec" className="!px-3.5 !py-2" onClick={() => setModal('fraccionar')}>Fraccionar</Button>
             {productos.length > 0 && <Button variant="sec" className="!px-3.5 !py-2" onClick={vaciar}>Vaciar</Button>}
+            <label className="flex cursor-pointer select-none items-center gap-1.5 self-center px-1 text-[12.5px] text-tinta-2" title="Otras dietéticas los usan; la clienta no. Se ocultan, no se borran.">
+              <input type="checkbox" checked={verAlergenos} onChange={(e) => setVerAlergenos(e.target.checked)} />
+              Alérgenos
+            </label>
           </span>
         </div>
 
@@ -283,10 +293,15 @@ function Inventario_App() {
       )}
       {prodHist && (
         <Modal titulo={`Historial — ${prodHist.nombre}`} onCerrar={() => setVerHistorial(null)}>
-          <Historial producto={prodHist} movimientos={movimientos} />
+          <Historial
+            producto={prodHist}
+            movimientos={movimientos}
+            onCerrarPedido={(pedidoSeq) => agregarMov({ tipo: 'pedido-cerrado', productoId: prodHist.id, pedidoSeq, fecha: ahora() })}
+          />
         </Modal>
       )}
     </main>
+    </AlergenosVisibles.Provider>
   );
 }
 
@@ -294,12 +309,14 @@ function Inventario_App() {
 function InventarioCards({
   productos, movimientos, onHistorial, onMovimiento,
 }: { productos: Producto[]; movimientos: Movimiento[]; onHistorial: (id: string) => void; onMovimiento: (id: string) => void }) {
+  const verAlergenos = useContext(AlergenosVisibles);
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3.5 max-[520px]:grid-cols-1">
       {productos.map((p) => {
         const actual = stock(p, movimientos);
         const { fraccion, pct } = nivel(p, movimientos);
         const ajustado = tieneAjustes(p.id, movimientos);
+        const pedido = tienePedidoAbierto(p.id, movimientos);
         const pres = presentes(p.alergenos);
         const reponer = fraccion < 0.15;
         const s = stockCorto(actual);
@@ -316,17 +333,22 @@ function InventarioCards({
             <div className="flex min-w-0 flex-col gap-[9px]">
               <div className="flex items-start gap-2">
                 <h3 className="m-0 text-[15px] font-semibold leading-[1.3]">{p.nombre}</h3>
-                {reponer && <span className="ml-auto shrink-0 rounded-full bg-acento px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.05em] text-white">reponer</span>}
+                <span className="ml-auto flex shrink-0 gap-1.5">
+                  {pedido && <span className="rounded-full border border-tinta-3 bg-superficie px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.05em] text-tinta-2" title="Ya hay un pedido a proveedor sin cerrar">ya pedido</span>}
+                  {reponer && <span className="rounded-full bg-acento px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.05em] text-white">reponer</span>}
+                </span>
               </div>
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="font-mono text-[21px] font-bold leading-none tracking-[-0.02em] tabular-nums">{s.principal}</span>
                 {s.sec && <span className="font-mono text-xs text-tinta-3">{s.sec}</span>}
                 {ajustado && <span className="rounded-full bg-acento-suave px-1.5 py-0.5 align-middle text-[10px] text-acento" title="Stock con ajustes o recuentos detrás">ajustado</span>}
               </div>
-              <div className="flex flex-wrap items-center gap-1">
-                <BadgeConfianza confianza={confianzaFicha(p.alergenos)} />
-                {pres.map((al) => <span key={al} className={CHIP_ALG} title={`declara ${al}`}>{ABREV[al]}</span>)}
-              </div>
+              {verAlergenos && (
+                <div className="flex flex-wrap items-center gap-1">
+                  <BadgeConfianza confianza={confianzaFicha(p.alergenos)} />
+                  {pres.map((al) => <span key={al} className={CHIP_ALG} title={`declara ${al}`}>{ABREV[al]}</span>)}
+                </div>
+              )}
             </div>
             <div className="col-span-full mt-3.5 flex items-center gap-2.5 border-t border-linea-2 pt-3">
               <span className="mr-auto whitespace-nowrap font-mono text-[13px] text-tinta-2">{p.tipo === 'granel' ? `${pesos(p.precioPorKg)}/kg` : `${pesos(p.precioUnitario)}/u`}</span>
@@ -411,8 +433,10 @@ function AltaEnvasado({ onAlta }: { onAlta: (p: Producto) => void }) {
   const [nombre, setNombre] = useState('');
   const [pesoG, setPesoG] = useState('');
   const [precio, setPrecio] = useState('');
+  const [descripcion, setDescripcion] = useState('');
   const [scan, setScan] = useState(false);
   const [aspecto, setAspecto] = useState<Aspecto>({ contenedor: 'caja', contenido: 'galletas' });
+  const verAlergenos = useContext(AlergenosVisibles);
 
   async function buscar(codigo = ean) {
     const c = codigo.trim();
@@ -439,10 +463,11 @@ function AltaEnvasado({ onAlta }: { onAlta: (p: Producto) => void }) {
       pesoNeto: g(Number(pesoG)),
       precioUnitario: centavos(Math.round(Number(precio) * 100)),
       alergenos: busqueda?.estado === 'encontrado' ? busqueda.borrador.alergenos : {},
+      descripcion: descripcion.trim() || undefined,
       aspecto,
     };
     onAlta(p);
-    setEan(''); setBusqueda(null); setNombre(''); setPesoG(''); setPrecio('');
+    setEan(''); setBusqueda(null); setNombre(''); setPesoG(''); setPrecio(''); setDescripcion('');
   }
 
   const puedeAlta = nombre.trim() && Number(pesoG) > 0 && Number(precio) > 0;
@@ -474,7 +499,10 @@ function AltaEnvasado({ onAlta }: { onAlta: (p: Producto) => void }) {
             <label className="!m-0">Peso neto (g)<input value={pesoG} onChange={(e) => setPesoG(e.target.value)} /></label>
             <label className="!m-0">Precio ($)<input value={precio} onChange={(e) => setPrecio(e.target.value)} /></label>
           </div>
-          {busqueda?.estado === 'encontrado' && <AlergenosVista alergenos={busqueda.borrador.alergenos} />}
+          <label className="!m-0">Descripción <small className="font-normal text-tinta-2">· opcional (para qué sirve, notas)</small>
+            <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} rows={2} className="resize-y" />
+          </label>
+          {verAlergenos && busqueda?.estado === 'encontrado' && <AlergenosVista alergenos={busqueda.borrador.alergenos} />}
           <SelectorAspecto aspecto={aspecto} onChange={setAspecto} />
           <div className={ACCIONES}><Button onClick={alta} disabled={!puedeAlta}>Agregar producto</Button></div>
         </div>
@@ -487,6 +515,7 @@ function AltaEnvasado({ onAlta }: { onAlta: (p: Producto) => void }) {
 function AltaGranel({ onAlta }: { onAlta: (p: Producto) => void }) {
   const [nombre, setNombre] = useState('');
   const [precioKg, setPrecioKg] = useState('');
+  const [descripcion, setDescripcion] = useState('');
   const [aspecto, setAspecto] = useState<Aspecto>({ contenedor: 'frasco', contenido: 'cereal' });
 
   function alta() {
@@ -496,9 +525,10 @@ function AltaGranel({ onAlta }: { onAlta: (p: Producto) => void }) {
       nombre: nombre.trim(),
       precioPorKg: centavos(Math.round(Number(precioKg) * 100)),
       alergenos: {},
+      descripcion: descripcion.trim() || undefined,
       aspecto,
     });
-    setNombre(''); setPrecioKg('');
+    setNombre(''); setPrecioKg(''); setDescripcion('');
   }
 
   return (
@@ -507,6 +537,9 @@ function AltaGranel({ onAlta }: { onAlta: (p: Producto) => void }) {
         <label className="!m-0">Nombre<input value={nombre} onChange={(e) => setNombre(e.target.value)} /></label>
         <label className="!m-0">Precio por kg ($)<input value={precioKg} onChange={(e) => setPrecioKg(e.target.value)} /></label>
       </div>
+      <label className="!m-0">Descripción <small className="font-normal text-tinta-2">· opcional (para qué sirve, notas)</small>
+        <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} rows={2} className="resize-y" />
+      </label>
       <SelectorAspecto aspecto={aspecto} onChange={setAspecto} />
       <div className={ACCIONES}><Button onClick={alta} disabled={!nombre.trim() || !(Number(precioKg) > 0)}>Agregar producto</Button></div>
     </div>
@@ -518,7 +551,7 @@ function RegistrarMovimiento({
   productos, movimientos, productoIdInicial, onMov,
 }: { productos: Producto[]; movimientos: Movimiento[]; productoIdInicial?: string; onMov: (m: NuevoMovimiento) => void }) {
   const [id, setId] = useState(productoIdInicial ?? '');
-  const [tipo, setTipo] = useState<'compra' | 'venta' | 'ajuste' | 'recuento'>('compra');
+  const [tipo, setTipo] = useState<'compra' | 'venta' | 'ajuste' | 'recuento' | 'pedido'>('compra');
   const [cant, setCant] = useState('');
   const [motivo, setMotivo] = useState<MotivoAjuste | ''>('');
 
@@ -536,6 +569,7 @@ function RegistrarMovimiento({
     if (tipo === 'compra') onMov({ tipo: 'compra', productoId: id, cantidad, costo: centavos(0), fecha: ahora() });
     else if (tipo === 'venta') onMov({ tipo: 'venta', productoId: id, cantidad, precio: centavos(0), fecha: ahora() });
     else if (tipo === 'ajuste') onMov({ tipo: 'ajuste', productoId: id, cantidad, motivo: motivo as MotivoAjuste, fecha: ahora() });
+    else if (tipo === 'pedido') onMov({ tipo: 'pedido', productoId: id, cantidad, fecha: ahora() });
     else onMov({ tipo: 'recuento', productoId: id, contado: cantidad, fecha: ahora() });
     setCant(''); setMotivo('');
   }
@@ -559,9 +593,10 @@ function RegistrarMovimiento({
             <option value="venta">Venta (−)</option>
             <option value="ajuste">Ajuste (± delta, con motivo)</option>
             <option value="recuento">Recuento (la balanza dice…)</option>
+            <option value="pedido">Pedido (encargo — no entra al stock)</option>
           </select>
         </label>
-        <label className="!m-0">{tipo === 'recuento' ? `Contado — hay (${unidad})` : `Cantidad (${unidad})`}
+        <label className="!m-0">{tipo === 'recuento' ? `Contado — hay (${unidad})` : tipo === 'pedido' ? `A pedir (${unidad})` : `Cantidad (${unidad})`}
           <input value={cant} onChange={(e) => setCant(e.target.value)} />
         </label>
         {tipo === 'ajuste' && (
@@ -641,14 +676,31 @@ function Fraccionar({
 }
 
 // ── Historial de un producto: cada gramo con su porqué ──────────────────────────────
-function Historial({ producto, movimientos }: { producto: Producto; movimientos: Movimiento[] }) {
+function Historial({ producto, movimientos, onCerrarPedido }: { producto: Producto; movimientos: Movimiento[]; onCerrarPedido: (pedidoSeq: number) => void }) {
   const suyos = movimientos.filter((m) =>
     m.tipo === 'fraccionamiento' ? m.desde.productoId === producto.id || m.hacia.productoId === producto.id : m.productoId === producto.id,
   );
+  const abiertos = pedidosAbiertos(producto.id, movimientos);
+  const verAlergenos = useContext(AlergenosVisibles);
 
   return (
     <div>
+      {producto.descripcion && <p className="mb-3 rounded-lg bg-linea-2/50 px-3 py-2 text-[13px] leading-[1.55] text-tinta-2">{producto.descripcion}</p>}
       <p className="mb-3">Stock derivado ahora: <span className="font-mono text-sm font-semibold tabular-nums">{fmtCantidad(stock(producto, movimientos))}</span></p>
+      {abiertos.length > 0 && (
+        <div className="mb-3 rounded-lg border border-linea bg-linea-2/40 p-3">
+          <p className="mb-2 text-[13px] font-semibold">Pedidos abiertos <small className="font-normal text-tinta-2">· en camino, no cuentan al stock</small></p>
+          <ul className="m-0 grid list-none gap-1.5 p-0">
+            {abiertos.map((ped) => (
+              <li key={ped.seq} className="flex items-center gap-2 text-[13px]">
+                <span className="font-mono tabular-nums">{fmtCantidad(ped.cantidad)}</span>
+                <span className="text-tinta-3">· {fmtFecha(ped.fecha)}</span>
+                <Accion className="ml-auto" onClick={() => onCerrarPedido(ped.seq)}>Cerrar (llegó / se canceló)</Accion>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {suyos.length === 0 ? <p><small>Sin movimientos.</small></p> : (
         <div className="overflow-x-auto">
           <table>
@@ -659,7 +711,7 @@ function Historial({ producto, movimientos }: { producto: Producto; movimientos:
           </table>
         </div>
       )}
-      <AlergenosVista alergenos={producto.alergenos} />
+      {verAlergenos && <AlergenosVista alergenos={producto.alergenos} />}
     </div>
   );
 }
@@ -670,6 +722,8 @@ function filaMov(m: Movimiento, id: string) {
     case 'venta': return <><td>{fmtFecha(m.fecha)}</td><td>venta</td><td className={TD_NUM}>−{fmtCantidad(m.cantidad)}</td></>;
     case 'ajuste': return <><td>{fmtFecha(m.fecha)}</td><td>ajuste ({m.motivo})</td><td className={TD_NUM}>{fmtCantidad(m.cantidad)}</td></>;
     case 'recuento': return <><td>{fmtFecha(m.fecha)}</td><td>recuento (medición)</td><td className={TD_NUM}>= {fmtCantidad(m.contado)} ±</td></>;
+    case 'pedido': return <><td>{fmtFecha(m.fecha)}</td><td>pedido (encargo)</td><td className={TD_NUM}>{fmtCantidad(m.cantidad)} · en camino</td></>;
+    case 'pedido-cerrado': return <><td>{fmtFecha(m.fecha)}</td><td>pedido cerrado</td><td className={TD_NUM}>—</td></>;
     case 'fraccionamiento': {
       const salida = m.desde.productoId === id;
       return (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stock, fraccionar } from './stock';
+import { stock, fraccionar, pedidosAbiertos, tienePedidoAbierto, cantidadPedida } from './stock';
 import { combinar, estadoDe } from './alergenos';
 import { centavos, g, un, type Movimiento, type NuevoMovimiento, type Producto, type EstadoAlergeno } from './tipos';
 
@@ -23,6 +23,57 @@ const almendras500: Producto = {
 
 // Estampa seq por posición: el array se escribe en el orden previsto y seq lo sigue.
 const conSeq = (ms: NuevoMovimiento[]): Movimiento[] => ms.map((m, i) => ({ ...m, seq: i + 1 }) as Movimiento);
+
+describe('Pedido — encargo al proveedor: NO toca el stock, se consulta aparte', () => {
+  it('un pedido no mueve el stock (está en camino, no en el local)', () => {
+    const movs = conSeq([
+      { tipo: 'compra', productoId: 'almendras', cantidad: g(10_000), costo: centavos(0), fecha: 'a' },
+      { tipo: 'pedido', productoId: 'almendras', cantidad: g(25_000), fecha: 'b' },
+    ]);
+    expect(stock(almendrasGranel, movs)).toEqual(g(10_000)); // el pedido no suma
+  });
+
+  it('un producto con pedido abierto se detecta y suma "cuánto se encarga"', () => {
+    const movs = conSeq([
+      { tipo: 'pedido', productoId: 'almendras', cantidad: g(25_000), fecha: 'a' },
+      { tipo: 'pedido', productoId: 'almendras', cantidad: g(5_000), fecha: 'b' },
+    ]);
+    expect(tienePedidoAbierto('almendras', movs)).toBe(true);
+    expect(pedidosAbiertos('almendras', movs)).toHaveLength(2);
+    expect(cantidadPedida(almendrasGranel, movs)).toEqual(g(30_000));
+  });
+
+  it('cerrar un pedido lo saca de abiertos, sin borrar la historia', () => {
+    const movs = conSeq([
+      { tipo: 'pedido', productoId: 'almendras', cantidad: g(25_000), fecha: 'a' }, // seq 1
+      { tipo: 'pedido-cerrado', productoId: 'almendras', pedidoSeq: 1, fecha: 'b' }, // cierra el seq 1
+    ]);
+    expect(tienePedidoAbierto('almendras', movs)).toBe(false);
+    expect(cantidadPedida(almendrasGranel, movs)).toEqual(g(0));
+    expect(movs).toHaveLength(2); // los dos eventos siguen en la historia (event-sourced)
+  });
+
+  it('un pedido de OTRO producto no cuenta como pedido propio', () => {
+    const movs = conSeq([{ tipo: 'pedido', productoId: 'otro', cantidad: g(5_000), fecha: 'a' }]);
+    expect(tienePedidoAbierto('almendras', movs)).toBe(false);
+  });
+});
+
+describe('Descripción y alérgenos ocultables (fase 1.2)', () => {
+  it('un producto acepta descripción opcional y la descripción no toca el stock', () => {
+    const teVerde: Producto = {
+      tipo: 'granel', id: 'te', nombre: 'Té verde', precioPorKg: centavos(0),
+      alergenos: {}, descripcion: 'Digestivo, antioxidante.',
+    };
+    expect(teVerde.descripcion).toBe('Digestivo, antioxidante.');
+    expect(stock(teVerde, [])).toEqual(g(0)); // el fold la ignora: es nota de mostrador, no dominio
+  });
+
+  it('sin alérgenos cargados cada alérgeno es sin-cargar (no rompe, no afirma ausencia)', () => {
+    const sinCargar: Producto = { tipo: 'granel', id: 'x', nombre: 'X', precioPorKg: centavos(0), alergenos: {} };
+    expect(estadoDe(sinCargar.alergenos, 'gluten')).toEqual({ estado: 'sin-cargar' });
+  });
+});
 
 describe('Momento de la verdad #1 — el fold da exacto tras muchos movimientos', () => {
   it('50 movimientos mezclados de granel → stock exacto, al gramo', () => {
