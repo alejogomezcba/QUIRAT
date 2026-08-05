@@ -11,7 +11,11 @@
   --color-tinta-3: #98a2b3;
   --color-linea: #e7eaf0;
   --color-linea-2: #f0f2f6;
-  --color-acento: #0e7c94;      /* teal calmo — acción primaria y alérgeno presente */
+  /* Dos roles de acento: `acento` es texto/borde (pasa AA 4.5:1 sobre blanco); `acento-btn` es el
+     fondo sólido de la acción primaria (lleva texto blanco). En claro coinciden; en oscuro divergen
+     —el texto se aclara para leerse sobre fondo oscuro, el botón se mantiene para bancar el blanco. */
+  --color-acento: #0b6c80;      /* teal — texto/borde de acento */
+  --color-acento-btn: #0b6c80;  /* teal — fondo de acción primaria (texto blanco) */
   --color-acento-suave: #e6f3f6;
 
   --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
@@ -21,8 +25,46 @@
 }
 
 /* Estilos base de elementos (tipografía y formularios). Todo lo demás es utilities. */
+/* ── Modo oscuro ──────────────────────────────────────────────────────────
+   Se activa por preferencia del sistema, salvo que el usuario haya elegido claro; y se puede
+   forzar con el toggle (data-theme="dark"|"light"). Overridear los tokens --color-* alcanza:
+   toda utilidad (bg-papel, text-tinta…) referencia el var y se da vuelta sola. */
 @layer base {
-  html { color-scheme: light; -webkit-font-smoothing: antialiased; }
+  :root { color-scheme: light; }
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-papel: #0e141b;
+    --color-superficie: #171e27;
+    --color-tinta: #e7ebf1;
+    --color-tinta-2: #9da9b9;
+    --color-tinta-3: #6c7787;
+    --color-linea: #29323d;
+    --color-linea-2: #1e252e;
+    --color-acento: #35b7d4;
+    --color-acento-btn: #0b6c80;
+    --color-acento-suave: #10323c;
+    --shadow-sombra: 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      color-scheme: dark;
+      --color-papel: #0e141b;
+      --color-superficie: #171e27;
+      --color-tinta: #e7ebf1;
+      --color-tinta-2: #9da9b9;
+      --color-tinta-3: #6c7787;
+      --color-linea: #29323d;
+      --color-linea-2: #1e252e;
+      --color-acento: #35b7d4;
+      --color-acento-btn: #0b6c80;
+      --color-acento-suave: #10323c;
+      --shadow-sombra: 0 1px 2px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+  }
+}
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; }
   body { margin: 0; background: var(--color-papel); color: var(--color-tinta); font: 15px/1.5 var(--font-sans); }
   main { max-width: 980px; margin: 0 auto; padding: 22px 20px 28px; }
   /* Solo en mobile hay barra de acciones fija: reservamos su hueco (+ safe-area) únicamente ahí. */
@@ -35,10 +77,10 @@
   video { border: 1px solid var(--color-linea); border-radius: 8px; }
 
   table { width: 100%; border-collapse: collapse; }
-  thead th { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-tinta-2); text-align: left; padding: 12px 16px; background: #fbfcfd; border-bottom: 1px solid var(--color-linea); white-space: nowrap; }
+  thead th { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-tinta-2); text-align: left; padding: 12px 16px; background: var(--color-linea-2); border-bottom: 1px solid var(--color-linea); white-space: nowrap; }
   tbody td { padding: 13px 16px; border-bottom: 1px solid var(--color-linea-2); vertical-align: middle; }
   tbody tr:last-child td { border-bottom: 0; }
-  tbody tr:hover { background: #fbfcfd; }
+  tbody tr:hover { background: var(--color-linea-2); }
 
   label { display: inline-flex; flex-direction: column; gap: 5px; margin: 0; font-size: 12px; color: var(--color-tinta-2); }
   /* font 16px, no 14px: por debajo de 16, iOS hace zoom al enfocar el campo. En el mostrador molesta. */

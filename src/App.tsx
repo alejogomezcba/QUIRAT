@@ -59,12 +59,12 @@ const ABREV: Record<Alergeno, string> = {
 // Escala de confianza por densidad de tinta (la firma de la fase 6). Un solo acento.
 const CHIP = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap';
 const CONF_CLS: Record<Confianza, string> = {
-  fabricante: 'bg-tinta text-white',
+  fabricante: 'bg-tinta text-superficie',
   comercio: "border border-tinta-3 text-tinta before:text-[11px] before:text-tinta-2 before:content-['✎']",
   'sin-cargar': "bg-linea-2 text-tinta-2 before:font-bold before:content-['·']",
 };
 const CHIP_ALG =
-  "inline-flex items-center gap-1 rounded-full bg-acento-suave px-2 py-[3px] text-[11px] font-semibold uppercase tracking-[0.02em] text-[#0a5f72] " +
+  "inline-flex items-center gap-1 rounded-full bg-acento-suave px-2 py-[3px] text-[11px] font-semibold uppercase tracking-[0.02em] text-acento " +
   "before:h-[5px] before:w-[5px] before:rounded-full before:bg-acento before:content-['']";
 const TD_NUM = 'text-right whitespace-nowrap font-mono tabular-nums';
 
@@ -110,13 +110,41 @@ function BadgeConfianza({ confianza }: { confianza: Confianza }) {
   return <span className={cn(CHIP, CONF_CLS[confianza])}>{ETIQUETA_CONF[confianza]}</span>;
 }
 
+// Toggle de tema claro/oscuro. Persiste en localStorage; el script no-flash en index.html lee ese
+// valor y fija data-theme antes de pintar, así no parpadea. Sin preferencia guardada, manda el SO.
+function ToggleTema() {
+  const [oscuro, setOscuro] = useState(() => {
+    const t = document.documentElement.dataset.theme;
+    if (t === 'dark') return true;
+    if (t === 'light') return false;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = oscuro ? 'dark' : 'light';
+    try { localStorage.setItem('quirat.tema', oscuro ? 'dark' : 'light'); } catch { /* noop */ }
+  }, [oscuro]);
+  return (
+    <button
+      onClick={() => setOscuro((o) => !o)}
+      aria-label={oscuro ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+      title="Tema claro / oscuro"
+      className="cursor-pointer rounded-lg border border-linea bg-superficie px-2.5 py-1.5 text-sm text-tinta-2 transition-colors hover:bg-linea-2 hover:text-tinta focus-visible:border-acento focus-visible:shadow-[0_0_0_3px_var(--color-acento-suave)] focus-visible:outline-none"
+    >
+      {oscuro ? '☀' : '☾'}
+    </button>
+  );
+}
+
 // ── Masthead ─────────────────────────────────────────────────────────────────────
 function Masthead({ demo = false }: { demo?: boolean }) {
   return (
     <header className="mb-1 flex flex-wrap items-baseline gap-3 border-b border-linea pb-3.5">
       <h1 className="m-0 text-[22px] font-bold leading-none tracking-[0.16em]"><b className="text-acento">Q</b>UIRAT</h1>
       <span className="text-[13px] text-tinta-2">inventario · stock derivado</span>
-      {demo && <span className="ml-auto rounded-full bg-acento-suave px-2.5 py-1 text-[11px] text-acento">demo · datos de ejemplo</span>}
+      <div className="ml-auto flex items-center gap-2">
+        {demo && <span className="rounded-full bg-acento-suave px-2.5 py-1 text-[11px] text-acento">demo · datos de ejemplo</span>}
+        <ToggleTema />
+      </div>
     </header>
   );
 }
@@ -127,7 +155,7 @@ function StatTile({ n, label, nota, alerta }: { n: number; label: string; nota?:
     <Card className="flex flex-col gap-[3px] rounded-[10px] px-[18px] py-4">
       <span className={cn('font-mono text-[28px] font-semibold leading-none tracking-[-0.01em] tabular-nums', alerta && 'text-acento')}>{n}</span>
       <span className="text-xs text-tinta-2">{label}</span>
-      {nota && <span className="text-[11px] text-tinta-3">{nota}</span>}
+      {nota && <span className="text-[11px] text-tinta-2">{nota}</span>}
     </Card>
   );
 }
@@ -372,12 +400,12 @@ function InventarioCards({
                 <h3 className="m-0 text-[15px] font-semibold leading-[1.3]">{p.nombre}</h3>
                 <span className="ml-auto flex shrink-0 gap-1.5">
                   {pedido && <span className="rounded-full border border-tinta-3 bg-superficie px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.05em] text-tinta-2" title="Ya hay un pedido a proveedor sin cerrar">ya pedido</span>}
-                  {reponer && <span className="rounded-full bg-acento px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.05em] text-white">reponer</span>}
+                  {reponer && <span className="rounded-full bg-acento-btn px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.05em] text-white">reponer</span>}
                 </span>
               </div>
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="font-mono text-[21px] font-bold leading-none tracking-[-0.02em] tabular-nums">{s.principal}</span>
-                {s.sec && <span className="font-mono text-xs text-tinta-3">{s.sec}</span>}
+                {s.sec && <span className="font-mono text-xs text-tinta-2">{s.sec}</span>}
                 {ajustado && <span className="rounded-full bg-acento-suave px-1.5 py-0.5 align-middle text-[10px] text-acento" title="Stock con ajustes o recuentos detrás">ajustado</span>}
               </div>
               {verAlergenos && (
@@ -718,7 +746,7 @@ function Fraccionar({
 function CantCelda({ label, valor, fuerte, alerta }: { label: string; valor: string; fuerte?: boolean; alerta?: boolean }) {
   return (
     <div className="flex flex-col gap-1 rounded-lg border border-linea-2 bg-superficie px-3 py-2">
-      <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-tinta-3">{label}</span>
+      <span className="text-[10px] font-semibold uppercase tracking-[0.04em] text-tinta-2">{label}</span>
       <span className={cn('font-mono text-[15px] leading-none tabular-nums', fuerte ? 'font-bold' : 'font-medium text-tinta-2', alerta && '!text-acento')}>{valor}</span>
     </div>
   );
@@ -756,7 +784,7 @@ function Historial({ producto, productos, movimientos, onCerrarPedido }: { produ
             {abiertos.map((ped) => (
               <li key={ped.seq} className="flex items-center gap-2 text-[13px]">
                 <span className="font-mono tabular-nums">{fmtCantidad(ped.cantidad)}</span>
-                <span className="text-tinta-3">· {fmtFecha(ped.fecha)}</span>
+                <span className="text-tinta-2">· {fmtFecha(ped.fecha)}</span>
                 <Accion className="ml-auto" onClick={() => onCerrarPedido(ped.seq)}>Cerrar (llegó / se canceló)</Accion>
               </li>
             ))}

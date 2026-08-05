@@ -6,6 +6,13 @@
     <meta name="description" content="Stock para dietéticas y herboristerías. El stock se deriva de los movimientos, no se guarda." />
     <!-- theme-color, manifest, favicon y apple-touch-icon los inyecta vite-plugin-pwa en el build. -->
     <title>QUIRAT — inventario</title>
+    <script>
+      // No-flash: fija el tema elegido antes de pintar. Sin preferencia guardada, manda el sistema.
+      try {
+        var t = localStorage.getItem('quirat.tema');
+        if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

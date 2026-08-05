@@ -10,7 +10,7 @@ const BTN =
   'disabled:cursor-not-allowed disabled:bg-linea disabled:text-tinta-3 disabled:border-linea';
 
 const BTN_VARIANT = {
-  primary: 'bg-acento text-white border-acento hover:bg-[#0c6b80] hover:border-[#0c6b80]',
+  primary: 'bg-acento-btn text-white border-acento-btn hover:opacity-90',
   sec: 'bg-transparent text-tinta-2 border-linea hover:bg-linea-2 hover:text-tinta',
 } as const;
 
