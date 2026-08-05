@@ -27,3 +27,36 @@ export function Card({ className, children, ...rest }: HTMLAttributes<HTMLDivEle
     </div>
   );
 }
+
+// Pill: una sola primitiva para las etiquetas redondeadas (%, contador, "reponer", "ya pedido",
+// "ajustado"). Antes eran 5 variantes hand-rolled con paddings y colores distintos. El tono unifica
+// el color; el tamaño/peso puntual se pasa por className.
+const PILL_TONE = {
+  neutral: 'bg-linea-2 text-tinta-2',
+  accent: 'bg-acento-suave text-acento',
+  solid: 'bg-acento-btn text-white',
+  outline: 'border border-tinta-3 bg-superficie text-tinta-2',
+} as const;
+
+export function Pill({
+  tone = 'neutral', className, children, ...rest
+}: HTMLAttributes<HTMLSpanElement> & { tone?: keyof typeof PILL_TONE }) {
+  return (
+    <span className={cn('inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium', PILL_TONE[tone], className)} {...rest}>
+      {children}
+    </span>
+  );
+}
+
+// Field: label + control apilados, con hint opcional. Centraliza el patrón que estaba repetido en
+// ~16 formularios (el margen, el hint en `small`). El control (input/select/textarea) va como hijo.
+export function Field({
+  label, hint, className, children,
+}: { label: ReactNode; hint?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <label className={cn('!m-0', className)}>
+      <span>{label}{hint && <small className="ml-1 font-normal"> {hint}</small>}</span>
+      {children}
+    </label>
+  );
+}

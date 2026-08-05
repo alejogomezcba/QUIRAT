@@ -3,7 +3,7 @@ import { stock, fraccionar, picoStock, pedidosAbiertos, tienePedidoAbierto, cant
 import { estadoDe } from './features/stock/alergenos';
 import { NivelVisual } from './ui/Frasco';
 import { Modal } from './ui/Modal';
-import { Button, Card, cn } from './ui/atoms';
+import { Button, Card, Field, Pill, cn } from './ui/atoms';
 import {
   centavos, g, un, proximoSeq,
   type Alergeno, type Alergenos, type Aspecto, type Cantidad, type Contenedor, type Contenido, type EstadoAlergeno, type MotivoAjuste, type Movimiento, type NuevoMovimiento, type Producto,
@@ -142,7 +142,7 @@ function Masthead({ demo = false }: { demo?: boolean }) {
       <h1 className="m-0 text-[22px] font-bold leading-none tracking-[0.16em]"><b className="text-acento">Q</b>UIRAT</h1>
       <span className="text-[13px] text-tinta-2">inventario · stock derivado</span>
       <div className="ml-auto flex items-center gap-2">
-        {demo && <span className="rounded-full bg-acento-suave px-2.5 py-1 text-[11px] text-acento">demo · datos de ejemplo</span>}
+        {demo && <Pill tone="accent" className="px-2.5 py-1">demo · datos de ejemplo</Pill>}
         <ToggleTema />
       </div>
     </header>
@@ -168,7 +168,7 @@ function Resumen({ productos, movimientos }: { productos: Producto[]; movimiento
   return (
     <div className="mt-5 mb-7 grid grid-cols-4 gap-3 max-[760px]:grid-cols-2">
       <StatTile n={productos.length} label="productos" nota={`${granel} granel · ${envas} envasado`} />
-      <StatTile n={movimientos.length} label="movimientos" nota="el stock es su fold" />
+      <StatTile n={movimientos.length} label="movimientos" nota="de acá se calcula el stock" />
       <StatTile n={conAjustes} label="con ajustes" nota="stock corregido" alerta={conAjustes > 0} />
       <StatTile n={sinCargar} label="ficha sin cargar" nota="nadie la declaró" alerta={sinCargar > 0} />
     </div>
@@ -305,7 +305,7 @@ function Inventario_App() {
                 )}
               >
                 {ETIQUETA_CAT[c]}{' '}
-                <span className={cn('ml-1 inline-block min-w-[18px] rounded-full px-1.5 py-px text-[11px]', on ? 'bg-acento-suave text-acento' : 'bg-linea-2 text-tinta-2')}>{cuenta(c)}</span>
+                <Pill tone={on ? 'accent' : 'neutral'} className="ml-1 min-w-[18px] justify-center px-1.5 tabular-nums">{cuenta(c)}</Pill>
               </button>
             );
           })}
@@ -393,20 +393,20 @@ function InventarioCards({
           >
             <div className="flex flex-col items-center gap-2">
               <NivelVisual contenedor={a.contenedor} contenido={a.contenido} fraccion={fraccion} />
-              <span className="rounded-full bg-linea-2 px-[9px] py-0.5 font-mono text-[11px] font-semibold text-tinta-2 tabular-nums">{pct}%</span>
+              <Pill className="font-mono font-semibold tabular-nums">{pct}%</Pill>
             </div>
             <div className="flex min-w-0 flex-col gap-[9px]">
               <div className="flex items-start gap-2">
                 <h3 className="m-0 text-[15px] font-semibold leading-[1.3]">{p.nombre}</h3>
                 <span className="ml-auto flex shrink-0 gap-1.5">
-                  {pedido && <span className="rounded-full border border-tinta-3 bg-superficie px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.05em] text-tinta-2" title="Ya hay un pedido a proveedor sin cerrar">ya pedido</span>}
-                  {reponer && <span className="rounded-full bg-acento-btn px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.05em] text-white">reponer</span>}
+                  {pedido && <Pill tone="outline" className="px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.05em]" title="Ya hay un pedido a proveedor sin cerrar">ya pedido</Pill>}
+                  {reponer && <Pill tone="solid" className="px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.05em]">reponer</Pill>}
                 </span>
               </div>
               <div className="flex flex-wrap items-baseline gap-2">
                 <span className="font-mono text-[21px] font-bold leading-none tracking-[-0.02em] tabular-nums">{s.principal}</span>
                 {s.sec && <span className="font-mono text-xs text-tinta-2">{s.sec}</span>}
-                {ajustado && <span className="rounded-full bg-acento-suave px-1.5 py-0.5 align-middle text-[10px] text-acento" title="Stock con ajustes o recuentos detrás">ajustado</span>}
+                {ajustado && <Pill tone="accent" className="px-1.5 align-middle text-[10px]" title="Stock con ajustes o recuentos detrás">ajustado</Pill>}
               </div>
               {verAlergenos && (
                 <div className="flex flex-wrap items-center gap-1">
@@ -452,16 +452,16 @@ function SelectorAspecto({ aspecto, onChange }: { aspecto: Aspecto; onChange: (a
       <div className="shrink-0 rounded-lg border border-linea bg-superficie p-1 leading-[0]">
         <NivelVisual contenedor={aspecto.contenedor} contenido={aspecto.contenido} fraccion={0.7} />
       </div>
-      <label className="!m-0">Envase
+      <Field label="Envase">
         <select value={aspecto.contenedor} onChange={(e) => onChange({ ...aspecto, contenedor: e.target.value as Contenedor })}>
           {CONTENEDORES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
-      </label>
-      <label className="!m-0">Contenido
+      </Field>
+      <Field label="Contenido">
         <select value={aspecto.contenido} onChange={(e) => onChange({ ...aspecto, contenido: e.target.value as Contenido })}>
           {CONTENIDOS.map((c) => <option key={c} value={c}>{nombreContenido(c)}</option>)}
         </select>
-      </label>
+      </Field>
     </div>
   );
 }
@@ -541,7 +541,7 @@ function AltaEnvasado({ onAlta }: { onAlta: (p: Producto) => void }) {
   return (
     <div className={FORM}>
       <div className={FILA}>
-        <label className="!m-0">EAN<input placeholder="7790…" value={ean} onChange={(e) => setEan(e.target.value)} /></label>
+        <Field label="EAN"><input placeholder="7790…" value={ean} onChange={(e) => setEan(e.target.value)} /></Field>
         <Button variant="sec" onClick={() => buscar()} disabled={!ean.trim()}>Buscar en OFF</Button>
         <Button variant="sec" onClick={() => setScan((s) => !s)}>{scan ? 'Cerrar escáner' : 'Escanear'}</Button>
       </div>
@@ -560,13 +560,13 @@ function AltaEnvasado({ onAlta }: { onAlta: (p: Producto) => void }) {
             <img className="h-14 w-auto self-start rounded-md border border-linea" src={busqueda.borrador.foto} alt="" />
           )}
           <div className={FILA}>
-            <label className="!m-0">Nombre<input value={nombre} onChange={(e) => setNombre(e.target.value)} /></label>
-            <label className="!m-0">Peso neto (g)<input value={pesoG} onChange={(e) => setPesoG(e.target.value)} /></label>
-            <label className="!m-0">Precio ($)<input value={precio} onChange={(e) => setPrecio(e.target.value)} /></label>
+            <Field label="Nombre"><input value={nombre} onChange={(e) => setNombre(e.target.value)} /></Field>
+            <Field label="Peso neto (g)"><input value={pesoG} onChange={(e) => setPesoG(e.target.value)} /></Field>
+            <Field label="Precio ($)"><input value={precio} onChange={(e) => setPrecio(e.target.value)} /></Field>
           </div>
-          <label className="!m-0">Descripción <small className="font-normal text-tinta-2">· opcional (para qué sirve, notas)</small>
+          <Field label="Descripción" hint="· opcional (para qué sirve, notas)">
             <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} rows={2} className="resize-y" />
-          </label>
+          </Field>
           {verAlergenos && busqueda?.estado === 'encontrado' && <AlergenosVista alergenos={busqueda.borrador.alergenos} />}
           <SelectorAspecto aspecto={aspecto} onChange={setAspecto} />
           <div className={ACCIONES}><Button onClick={alta} disabled={!puedeAlta}>Agregar producto</Button></div>
@@ -599,12 +599,12 @@ function AltaGranel({ onAlta }: { onAlta: (p: Producto) => void }) {
   return (
     <div className={FORM}>
       <div className={FILA}>
-        <label className="!m-0">Nombre<input value={nombre} onChange={(e) => setNombre(e.target.value)} /></label>
-        <label className="!m-0">Precio por kg ($)<input value={precioKg} onChange={(e) => setPrecioKg(e.target.value)} /></label>
+        <Field label="Nombre"><input value={nombre} onChange={(e) => setNombre(e.target.value)} /></Field>
+        <Field label="Precio por kg ($)"><input value={precioKg} onChange={(e) => setPrecioKg(e.target.value)} /></Field>
       </div>
-      <label className="!m-0">Descripción <small className="font-normal text-tinta-2">· opcional (para qué sirve, notas)</small>
+      <Field label="Descripción" hint="· opcional (para qué sirve, notas)">
         <textarea value={descripcion} onChange={(e) => setDescripcion(e.target.value)} rows={2} className="resize-y" />
-      </label>
+      </Field>
       <SelectorAspecto aspecto={aspecto} onChange={setAspecto} />
       <div className={ACCIONES}><Button onClick={alta} disabled={!nombre.trim() || !(Number(precioKg) > 0)}>Agregar producto</Button></div>
     </div>
@@ -646,34 +646,34 @@ function RegistrarMovimiento({
   return (
     <div className={FORM}>
       <div className={FILA}>
-        <label className="!m-0">Producto
+        <Field label="Producto">
           <select value={id} onChange={(e) => setId(e.target.value)}>
             <option value="">— elegí producto —</option>
             {productos.map((p) => <option key={p.id} value={p.id}>{p.nombre} ({p.tipo})</option>)}
           </select>
-        </label>
-        <label className="!m-0">Tipo de movimiento
+        </Field>
+        <Field label="Tipo de movimiento">
           <select value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)}>
             <option value="compra">Compra (+)</option>
             <option value="venta">Venta (−)</option>
-            <option value="ajuste">Ajuste (± delta, con motivo)</option>
+            <option value="ajuste">Ajuste (± cantidad, con motivo)</option>
             <option value="recuento">Recuento (la balanza dice…)</option>
             <option value="pedido">Pedido (encargo — no entra al stock)</option>
           </select>
-        </label>
-        <label className="!m-0">{tipo === 'recuento' ? `Contado — hay (${unidad})` : tipo === 'pedido' ? `A pedir (${unidad})` : `Cantidad (${unidad})`}
+        </Field>
+        <Field label={tipo === 'recuento' ? `Contado — hay (${unidad})` : tipo === 'pedido' ? `A pedir (${unidad})` : `Cantidad (${unidad})`}>
           <input value={cant} onChange={(e) => setCant(e.target.value)} />
-        </label>
+        </Field>
         {tipo === 'ajuste' && (
-          <label className="!m-0">Motivo (obligatorio)
+          <Field label="Motivo (obligatorio)">
             <select value={motivo} onChange={(e) => setMotivo(e.target.value as MotivoAjuste)}>
               <option value="">— elegí motivo —</option>
               {MOTIVOS.map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
-          </label>
+          </Field>
         )}
       </div>
-      {tipo === 'ajuste' && <Ayuda>El ajuste es un delta de pérdida conocida. No borra la diferencia: la registra con motivo. Merma negativa (ej: −300).</Ayuda>}
+      {tipo === 'ajuste' && <Ayuda>El ajuste registra una pérdida conocida. No borra la diferencia: la deja con su motivo. Cantidad negativa (ej: −300).</Ayuda>}
       {tipo === 'recuento' && derivado && (
         <Ayuda incierto={!!diferencia}>
           El sistema deriva <strong className="font-semibold text-tinta">{fmtCantidad(derivado)}</strong>.{' '}
@@ -715,20 +715,20 @@ function Fraccionar({
   return (
     <div className={FORM}>
       <div className={FILA}>
-        <label className="!m-0">Granel de origen
+        <Field label="Granel de origen">
           <select value={gid} onChange={(e) => setGid(e.target.value)}>
             <option value="">— elegí granel —</option>
             {granel.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
           </select>
-        </label>
-        <label className="!m-0">Envasado destino
+        </Field>
+        <Field label="Envasado destino">
           <select value={eid} onChange={(e) => setEid(e.target.value)}>
             <option value="">— elegí envasado —</option>
             {envasado.map((p) => <option key={p.id} value={p.id}>{p.nombre} ({p.tipo === 'envasado' ? p.pesoNeto.valor : 0} g)</option>)}
           </select>
-        </label>
-        <label className="!m-0">Gramos sacados<input value={gramos} onChange={(e) => setGramos(e.target.value)} /></label>
-        <label className="!m-0">Paquetes<input value={paquetes} onChange={(e) => setPaquetes(e.target.value)} /></label>
+        </Field>
+        <Field label="Gramos sacados"><input value={gramos} onChange={(e) => setGramos(e.target.value)} /></Field>
+        <Field label="Paquetes"><input value={paquetes} onChange={(e) => setPaquetes(e.target.value)} /></Field>
       </div>
       {env && Number(gramos) > 0 && Number(paquetes) > 0 && (
         <Ayuda incierto={resto !== 0}>
