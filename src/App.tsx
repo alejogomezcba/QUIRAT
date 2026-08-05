@@ -67,6 +67,9 @@ const CHIP_ALG =
   "inline-flex items-center gap-1 rounded-full bg-acento-suave px-2 py-[3px] text-[11px] font-semibold uppercase tracking-[0.02em] text-acento " +
   "before:h-[5px] before:w-[5px] before:rounded-full before:bg-acento before:content-['']";
 const TD_NUM = 'text-right whitespace-nowrap font-mono tabular-nums';
+// Anillo de foco por teclado. Los <button> hand-rolled (tabs, acciones, toggle) no lo tenían;
+// el atom Button sí. Un solo lugar para el mismo anillo en todos.
+const FOCO = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento';
 
 // Confianza de la ficha entera: la fuente de menor autoridad manda. Vacía = sin-cargar (normal).
 function confianzaFicha(a: Alergenos): Confianza {
@@ -132,6 +135,21 @@ function ToggleTema() {
     >
       {oscuro ? '☀' : '☾'}
     </button>
+  );
+}
+
+// Feedback de éxito: confirma que la carga se registró (antes cerraba el modal y no decía nada).
+// role="status" + aria-live: el lector de pantalla lo anuncia. Ese es el arreglo de a11y del audit,
+// no sólo lo visual. Se ubica sobre la barra de acciones en mobile.
+function Toast({ msg }: { msg: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-[84px] left-1/2 z-[60] -translate-x-1/2 rounded-lg bg-tinta px-4 py-2 text-sm font-medium text-superficie shadow-[0_8px_24px_rgba(0,0,0,0.25)] sm:bottom-6"
+    >
+      {msg}
+    </div>
   );
 }
 
@@ -241,6 +259,14 @@ function Inventario_App() {
   const [modal, setModal] = useState<Modalidad>(null);
   const [prodMov, setProdMov] = useState(''); // producto preseleccionado al abrir "movimiento"
   const [verAlergenos, setVerAlergenos] = usePersistedState<boolean>('quirat.verAlergenos', false);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  // El aviso de éxito se limpia solo a los 2,5s.
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(null), 2500);
+    return () => clearTimeout(t);
+  }, [aviso]);
 
   // Carga del inventario de ejemplo: primera visita, o demo intacto de una versión anterior.
   // Si el dueño vació o tocó los productos, no se pisa nada.
@@ -257,11 +283,12 @@ function Inventario_App() {
     } catch { /* SSR / storage inaccesible */ }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const agregarProducto = (p: Producto) => { setProductos((ps) => [...ps, p]); setModal(null); };
+  const agregarProducto = (p: Producto) => { setProductos((ps) => [...ps, p]); setModal(null); setAviso('Producto agregado ✓'); };
   // Único lugar donde se estampa el seq: orden total garantizado, monótono, sin empates.
   const agregarMov = (m: NuevoMovimiento) => {
     setMovimientos((ms) => [...ms, { ...m, seq: proximoSeq(ms) } as Movimiento]);
     setModal(null);
+    setAviso('Registrado ✓');
   };
 
   function cargarEjemplo() { setProductos(PRODUCTOS_SEMILLA); setMovimientos(MOVIMIENTOS_SEMILLA); }
@@ -301,6 +328,7 @@ function Inventario_App() {
                 onClick={() => setCat(c)}
                 className={cn(
                   'cursor-pointer rounded-lg border px-3.5 py-2 text-sm font-medium transition-colors',
+                  FOCO,
                   on ? 'border-linea bg-superficie text-tinta shadow-sombra' : 'border-transparent text-tinta-2 hover:bg-linea-2 hover:text-tinta',
                 )}
               >
@@ -358,6 +386,8 @@ function Inventario_App() {
           />
         </Modal>
       )}
+
+      {aviso && <Toast msg={aviso} />}
 
       {/* Mobile: las dos acciones de carga siempre al alcance del pulgar. En desktop van en el header.
           El pb del main (72px) reserva el hueco; respetamos el safe-area del home indicator del iPhone. */}
@@ -435,6 +465,7 @@ function Accion({ mov, className, ...props }: ButtonHTMLAttributes<HTMLButtonEle
     <button
       className={cn(
         'cursor-pointer whitespace-nowrap rounded-lg border bg-superficie px-[13px] py-[7px] text-[12.5px] font-medium transition-colors',
+        FOCO,
         mov
           ? 'border-[color-mix(in_srgb,var(--color-acento)_35%,var(--color-linea))] text-acento hover:border-acento hover:bg-acento-suave'
           : 'border-linea text-tinta hover:border-tinta-3 hover:bg-linea-2',
@@ -476,7 +507,7 @@ function AgregarProducto({ onAlta }: { onAlta: (p: Producto) => void }) {
           <button
             key={t}
             onClick={() => setTipo(t)}
-            className={cn('cursor-pointer rounded-full border-0 px-3.5 py-[7px] text-[13px]', tipo === t ? 'bg-superficie text-tinta shadow-sombra' : 'bg-transparent text-tinta-2')}
+            className={cn('cursor-pointer rounded-full border-0 px-3.5 py-[7px] text-[13px]', FOCO, tipo === t ? 'bg-superficie text-tinta shadow-sombra' : 'bg-transparent text-tinta-2')}
           >
             {t === 'envasado' ? 'Envasado · con EAN' : 'Granel · por peso'}
           </button>
