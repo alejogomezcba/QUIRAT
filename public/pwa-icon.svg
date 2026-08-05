@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Ícono de la app: la Q de QUIRAT en teal. Vector puro (sin texto) para rasterizar igual
+       en cualquier sistema. Contenido dentro de la zona segura (~centro 80%) para maskable. -->
+  <rect width="512" height="512" rx="112" fill="#0e7c94"/>
+  <g fill="none" stroke="#ffffff" stroke-width="46" stroke-linecap="round">
+    <circle cx="248" cy="242" r="126"/>
+    <line x1="300" y1="296" x2="372" y2="368"/>
+  </g>
+</svg>
