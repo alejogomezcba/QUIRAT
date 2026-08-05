@@ -24,7 +24,9 @@
 @layer base {
   html { color-scheme: light; -webkit-font-smoothing: antialiased; }
   body { margin: 0; background: var(--color-papel); color: var(--color-tinta); font: 15px/1.5 var(--font-sans); }
-  main { max-width: 980px; margin: 0 auto; padding: 22px 20px 72px; }
+  main { max-width: 980px; margin: 0 auto; padding: 22px 20px 28px; }
+  /* Solo en mobile hay barra de acciones fija: reservamos su hueco (+ safe-area) únicamente ahí. */
+  @media (max-width: 639px) { main { padding-bottom: calc(72px + env(safe-area-inset-bottom)); } }
   section { margin: 0 0 22px; }
   h2 { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; color: var(--color-tinta); margin: 0 0 12px; }
   a { color: var(--color-acento); }

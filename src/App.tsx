@@ -796,6 +796,12 @@ function filaMov(m: Movimiento, id: string) {
         </>
       );
     }
+    default: {
+      // Mismo criterio que el fold: un tipo nuevo de Movimiento obliga a manejarlo acá también.
+      // Sin esto, una variante nueva renderiza una fila vacía en silencio en vez de romper al compilar.
+      const _exhaustivo: never = m;
+      return _exhaustivo;
+    }
   }
 }
 

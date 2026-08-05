@@ -5,8 +5,8 @@
 // Función pura. El stock se DERIVA, nunca se guarda. El día que exista un campo
 // `stock` en algún lado, la pieza dejó de existir.
 //
-// El fold ordena por fecha y ya NO conmuta: un recuento (medición absoluta) pisa el
-// acumulado a su fecha; el resto (deltas) acumula. La realidad tampoco conmuta —
+// El fold ordena por seq (orden total, no la fecha) y ya NO conmuta: un recuento (medición
+// absoluta) pisa el acumulado a su seq; el resto (deltas) acumula. La realidad tampoco conmuta —
 // vender 200 y después contar 8300 no es lo mismo que contar 8300 y después vender 200.
 //
 // ponytail: reconstrucción total en cada llamada. Barato en un mostrador (cientos de
